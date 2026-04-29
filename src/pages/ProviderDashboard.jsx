@@ -1,0 +1,889 @@
+import { useState, useEffect, useCallback } from "react"
+import { supabase } from "../lib/supabase"
+import { signIn, signUp, signOut, getProvider } from "../lib/auth"
+import { sendWhatsApp, templates } from "../lib/whatsapp"
+
+// ─── Helpers ─────────────────────────────────────────────
+const daysUntil = (dateStr) => {
+  const today = new Date(); today.setHours(0,0,0,0)
+  const exp = new Date(dateStr); exp.setHours(0,0,0,0)
+  return Math.ceil((exp - today) / 86400000)
+}
+const formatDate = (d) => new Date(d).toLocaleDateString("en-PK", { day:"numeric", month:"short", year:"numeric" })
+
+// ─── Icons ───────────────────────────────────────────────
+const Icon = ({ d, size = 20, color = "currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>
+)
+const Icons = {
+  dashboard: "M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z M9 22V12h6v10",
+  users: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2 M23 21v-2a4 4 0 00-3-3.87 M9 7a4 4 0 100-8 4 4 0 000 8 M16 3.13a4 4 0 010 7.75",
+  bell: "M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 01-3.46 0",
+  credit: "M1 4h22v16H1V4z M1 10h22",
+  plus: "M12 5v14 M5 12h14",
+  search: "M11 3a8 8 0 100 16 8 8 0 000-16z M21 21l-4.35-4.35",
+  wifi: "M5 12.55a11 11 0 0114.08 0 M1.42 9a16 16 0 0121.16 0 M8.53 16.11a6 6 0 016.95 0 M12 20h.01",
+  logout: "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9",
+  check: "M20 6L9 17l-5-5",
+  x: "M18 6L6 18 M6 6l12 12",
+  alert: "M12 9v4 M12 17h.01 M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z",
+  clock: "M12 2a10 10 0 100 20 10 10 0 000-20z M12 6v6l4 2",
+  edit: "M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7 M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z",
+  trash: "M3 6h18 M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2",
+  send: "M22 2L11 13 M22 2l-7 20-4-9-9-4 20-7z",
+  settings: "M12 15a3 3 0 100-6 3 3 0 000 6z",
+  zap: "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
+  refresh: "M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0114.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0020.49 15",
+}
+
+// ─── Colors ──────────────────────────────────────────────
+const C = {
+  bg: "#0B0F1A", card: "#111827", cardHover: "#1a2235", border: "#1E293B",
+  accent: "#06D6A0", accentDim: "rgba(6,214,160,0.12)", danger: "#EF4444",
+  dangerDim: "rgba(239,68,68,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
+  blue: "#3B82F6", blueDim: "rgba(59,130,246,0.12)", text: "#F1F5F9",
+  textDim: "#94A3B8", textMuted: "#64748B", purple: "#8B5CF6",
+  purpleDim: "rgba(139,92,246,0.12)",
+}
+const font = "'Outfit', sans-serif"
+const fontMono = "'JetBrains Mono', monospace"
+
+const globalStyles = `
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:${C.bg}; color:${C.text}; font-family:${font}; }
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:${C.bg}; }
+  ::-webkit-scrollbar-thumb { background:${C.border}; border-radius:3px; }
+  input, select, textarea { font-family:${font}; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeIn 0.4s ease forwards; }
+`
+
+// ─── Reusable Components ─────────────────────────────────
+const Badge = ({ children, color = C.accent }) => (
+  <span style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 10px", borderRadius:20, fontSize:12, fontWeight:600, color, background:color+"18" }}>{children}</span>
+)
+
+const Button = ({ children, onClick, variant="primary", icon, small, full, disabled, loading }) => {
+  const styles = {
+    primary: { bg: C.accent, color: "#0B0F1A" },
+    danger:  { bg: C.danger, color: "#fff" },
+    ghost:   { bg: "transparent", color: C.textDim, border: C.border },
+    outline: { bg: "transparent", color: C.accent, border: C.accent },
+  }
+  const s = styles[variant]
+  return (
+    <button onClick={onClick} disabled={disabled || loading}
+      style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8,
+        padding: small ? "6px 14px" : "10px 20px", borderRadius:10,
+        fontSize: small ? 13 : 14, fontWeight:600, fontFamily:font,
+        background: s.bg, color: s.color,
+        border: s.border ? `1.5px solid ${s.border}` : "none",
+        cursor: (disabled||loading) ? "not-allowed" : "pointer",
+        opacity: (disabled||loading) ? 0.6 : 1,
+        transition:"all 0.2s", width: full ? "100%" : "auto",
+      }}>
+      {icon && !loading && <Icon d={Icons[icon]} size={small?14:16}/>}
+      {loading ? "..." : children}
+    </button>
+  )
+}
+
+const Input = ({ label, value, onChange, placeholder, type="text", icon }) => (
+  <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+    {label && <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>{label}</label>}
+    <div style={{ position:"relative" }}>
+      {icon && <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:C.textMuted }}><Icon d={Icons[icon]} size={16}/></span>}
+      <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+        style={{ width:"100%", padding: icon ? "10px 14px 10px 38px" : "10px 14px",
+          background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:10,
+          color:C.text, fontSize:14, outline:"none", transition:"border 0.2s" }}
+        onFocus={e => e.target.style.borderColor = C.accent}
+        onBlur={e => e.target.style.borderColor = C.border}
+      />
+    </div>
+  </div>
+)
+
+const Select = ({ label, value, onChange, options }) => (
+  <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+    {label && <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>{label}</label>}
+    <select value={value} onChange={e => onChange(e.target.value)}
+      style={{ width:"100%", padding:"10px 14px", background:C.bg, border:`1.5px solid ${C.border}`,
+        borderRadius:10, color:C.text, fontSize:14, outline:"none", appearance:"none" }}>
+      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  </div>
+)
+
+const StatCard = ({ title, value, subtitle, icon, color }) => (
+  <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16,
+    padding:"20px 24px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+    <div>
+      <p style={{ fontSize:13, color:C.textMuted, fontWeight:500, marginBottom:8, textTransform:"uppercase", letterSpacing:0.5 }}>{title}</p>
+      <p style={{ fontSize:32, fontWeight:700, color, lineHeight:1, fontFamily:fontMono }}>{value}</p>
+      {subtitle && <p style={{ fontSize:12, color:C.textDim, marginTop:6 }}>{subtitle}</p>}
+    </div>
+    <div style={{ width:44, height:44, borderRadius:12, background:color+"15", display:"flex", alignItems:"center", justifyContent:"center" }}>
+      <Icon d={Icons[icon]} size={22} color={color}/>
+    </div>
+  </div>
+)
+
+const Modal = ({ title, children, onClose }) => (
+  <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", backdropFilter:"blur(8px)",
+    display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }} onClick={onClose}>
+    <div onClick={e => e.stopPropagation()} className="fade-in"
+      style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:20,
+        padding:32, width:"90%", maxWidth:500, maxHeight:"85vh", overflowY:"auto" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+        <h3 style={{ fontSize:20, fontWeight:700 }}>{title}</h3>
+        <button onClick={onClose} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer" }}>
+          <Icon d={Icons.x} size={20}/>
+        </button>
+      </div>
+      {children}
+    </div>
+  </div>
+)
+
+const Toast = ({ message, type, onClose }) => (
+  <div style={{ position:"fixed", bottom:24, right:24, zIndex:2000,
+    background: type==="error" ? C.danger : C.accent, color: type==="error" ? "#fff" : "#0B0F1A",
+    padding:"12px 20px", borderRadius:12, fontWeight:600, fontSize:14,
+    display:"flex", alignItems:"center", gap:10, boxShadow:"0 8px 32px rgba(0,0,0,0.4)" }}>
+    <Icon d={type==="error" ? Icons.x : Icons.check} size={16}/>
+    {message}
+    <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", color:"inherit", marginLeft:8 }}>✕</button>
+  </div>
+)
+
+// ─── DASHBOARD PAGE ──────────────────────────────────────
+const DashboardPage = ({ customers, logs }) => {
+  const active = customers.filter(c => c.status === "active").length
+  const suspended = customers.filter(c => c.status === "suspended").length
+  const expiringIn7 = customers.filter(c => { const d = daysUntil(c.expiry_date); return d >= 0 && d <= 7 && c.status === "active" })
+  const revenue = customers.filter(c => c.status === "active").reduce((s,c) => s + c.package_price, 0)
+
+  return (
+    <div>
+      <div style={{ marginBottom:32 }}>
+        <h2 style={{ fontSize:26, fontWeight:800, letterSpacing:-0.5 }}>Dashboard</h2>
+        <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Overview of your WiFi business</p>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px,1fr))", gap:16, marginBottom:32 }}>
+        <StatCard title="Total Clients" value={customers.length} subtitle={`${active} active`} icon="users" color={C.accent}/>
+        <StatCard title="Expiring Soon" value={expiringIn7.length} subtitle="Next 7 days" icon="alert" color={C.warn}/>
+        <StatCard title="Suspended" value={suspended} subtitle="Payment overdue" icon="x" color={C.danger}/>
+        <StatCard title="Monthly Revenue" value={`₨${revenue.toLocaleString()}`} subtitle="Active packages" icon="zap" color={C.blue}/>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+        <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
+          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:16, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={Icons.alert} size={18} color={C.warn}/> Expiring Soon
+          </h3>
+          {expiringIn7.length === 0
+            ? <p style={{ color:C.textMuted, fontSize:14 }}>No customers expiring in 7 days</p>
+            : expiringIn7.slice(0,5).map(c => {
+                const d = daysUntil(c.expiry_date)
+                return (
+                  <div key={c.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 12px", background:C.bg, borderRadius:10, marginBottom:8 }}>
+                    <div>
+                      <p style={{ fontSize:14, fontWeight:600 }}>{c.name}</p>
+                      <p style={{ fontSize:12, color:C.textMuted }}>{c.package_name} · ₨{c.package_price}</p>
+                    </div>
+                    <Badge color={d <= 1 ? C.danger : d <= 3 ? C.warn : C.blue}>
+                      {d === 0 ? "Today" : d === 1 ? "Tomorrow" : `${d} days`}
+                    </Badge>
+                  </div>
+                )
+              })
+          }
+        </div>
+        <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
+          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:16, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={Icons.bell} size={18} color={C.accent}/> Recent Notifications
+          </h3>
+          {logs.length === 0
+            ? <p style={{ color:C.textMuted, fontSize:14 }}>No notifications sent yet</p>
+            : logs.slice(0,5).map(log => (
+                <div key={log.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 12px", background:C.bg, borderRadius:10, marginBottom:8 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                    <div style={{ width:8, height:8, borderRadius:4, background: log.status === "sent" ? C.accent : C.danger }}/>
+                    <div>
+                      <p style={{ fontSize:13, fontWeight:500 }}>{log.customer_name}</p>
+                      <p style={{ fontSize:11, color:C.textMuted }}>{log.message_type}</p>
+                    </div>
+                  </div>
+                  <p style={{ fontSize:11, color:C.textMuted, fontFamily:fontMono }}>{formatDate(log.sent_at)}</p>
+                </div>
+              ))
+          }
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── CUSTOMERS PAGE ──────────────────────────────────────
+const CustomersPage = ({ customers, setCustomers, provider, packages, showToast }) => {
+  const [showAdd, setShowAdd] = useState(false)
+  const [editCustomer, setEditCustomer] = useState(null)
+  const [editForm, setEditForm] = useState({})
+  const [search, setSearch] = useState("")
+  const [filter, setFilter] = useState("all")
+  const [loading, setLoading] = useState(false)
+  const [sendingId, setSendingId] = useState(null)
+  const [form, setForm] = useState({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"" })
+
+  const openEdit = (c) => {
+    setEditCustomer(c)
+    setEditForm({ name: c.name, phone: c.phone, package_name: c.package_name, package_price: c.package_price, expiry_date: c.expiry_date })
+  }
+
+  const handleEdit = async () => {
+    if (!editForm.name || !editForm.phone || !editForm.expiry_date) {
+      showToast("Please fill all required fields", "error"); return
+    }
+    setLoading(true)
+    try {
+      const { data, error } = await supabase.from('customers')
+        .update({
+          name: editForm.name,
+          phone: editForm.phone,
+          package_name: editForm.package_name,
+          package_price: Number(editForm.package_price),
+          expiry_date: editForm.expiry_date,
+        })
+        .eq('id', editCustomer.id)
+        .select().single()
+      if (error) throw error
+      setCustomers(prev => prev.map(c => c.id === editCustomer.id ? data : c))
+      setEditCustomer(null)
+      showToast("Customer updated")
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const filtered = customers.filter(c => {
+    if (filter === "active" && c.status !== "active") return false
+    if (filter === "suspended" && c.status !== "suspended") return false
+    if (filter === "expiring") { const d = daysUntil(c.expiry_date); if (!(d >= 0 && d <= 7 && c.status==="active")) return false }
+    if (search && !c.name.toLowerCase().includes(search.toLowerCase()) && !c.phone.includes(search)) return false
+    return true
+  })
+
+  const handlePackageChange = (pkgName) => {
+    const pkg = packages.find(p => p.name === pkgName)
+    setForm(f => ({ ...f, package_name: pkgName, package_price: pkg ? pkg.price : f.package_price }))
+  }
+
+  const handleAdd = async () => {
+    if (!form.name || !form.phone || !form.expiry_date) {
+      showToast("Please fill all required fields", "error"); return
+    }
+    setLoading(true)
+    try {
+      const { data, error } = await supabase.from('customers').insert({
+        provider_id: provider.id,
+        name: form.name,
+        phone: form.phone,
+        package_name: form.package_name,
+        package_price: Number(form.package_price),
+        expiry_date: form.expiry_date,
+        status: 'active',
+      }).select().single()
+      if (error) throw error
+      setCustomers(prev => [data, ...prev])
+      setForm({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"" })
+      setShowAdd(false)
+      showToast("Customer added successfully")
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDelete = async (id) => {
+    if (!confirm("Delete this customer?")) return
+    const { error } = await supabase.from('customers').delete().eq('id', id)
+    if (error) { showToast(error.message, "error"); return }
+    setCustomers(prev => prev.filter(c => c.id !== id))
+    showToast("Customer deleted")
+  }
+
+  const handleToggleStatus = async (customer) => {
+    const newStatus = customer.status === "active" ? "suspended" : "active"
+    const { error } = await supabase.from('customers').update({ status: newStatus }).eq('id', customer.id)
+    if (error) { showToast(error.message, "error"); return }
+    setCustomers(prev => prev.map(c => c.id === customer.id ? { ...c, status: newStatus } : c))
+    showToast(`Customer ${newStatus}`)
+
+    // Send WhatsApp suspension notice
+    if (newStatus === "suspended") {
+      try {
+        await sendWhatsApp({
+          phone: customer.phone,
+          message: templates.suspended(customer.name, provider.phone),
+        })
+        await supabase.from('message_logs').insert({
+          provider_id: provider.id, customer_id: customer.id,
+          customer_name: customer.name, phone: customer.phone,
+          message_type: 'suspended notice', status: 'sent',
+        })
+      } catch (_) {}
+    }
+  }
+
+  const handleSendManual = async (customer) => {
+    setSendingId(customer.id)
+    const d = daysUntil(customer.expiry_date)
+    let message
+    if (d >= 6) message = templates.reminder7(customer.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
+    else if (d >= 2) message = templates.reminder3(customer.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
+    else if (d >= 0) message = templates.expiryToday(customer.name, customer.package_name, provider.phone)
+    else message = templates.overdue(customer.name, customer.package_name, Math.abs(d), provider.phone)
+
+    try {
+      await sendWhatsApp({ phone: customer.phone, message })
+      await supabase.from('message_logs').insert({
+        provider_id: provider.id, customer_id: customer.id,
+        customer_name: customer.name, phone: customer.phone,
+        message_type: 'manual', message_body: message, status: 'sent',
+      })
+      showToast(`WhatsApp sent to ${customer.name}`)
+    } catch (err) {
+      await supabase.from('message_logs').insert({
+        provider_id: provider.id, customer_id: customer.id,
+        customer_name: customer.name, phone: customer.phone,
+        message_type: 'manual', status: 'failed', error_message: err.message,
+      })
+      showToast("Failed to send WhatsApp", "error")
+    } finally {
+      setSendingId(null)
+    }
+  }
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+        <div>
+          <h2 style={{ fontSize:26, fontWeight:800 }}>Customers</h2>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>{customers.length} total customers</p>
+        </div>
+        <Button onClick={() => setShowAdd(true)} icon="plus">Add Customer</Button>
+      </div>
+
+      <div style={{ display:"flex", gap:10, marginBottom:16, flexWrap:"wrap" }}>
+        <div style={{ flex:1, minWidth:200 }}>
+          <Input value={search} onChange={setSearch} placeholder="Search name or phone..." icon="search"/>
+        </div>
+        <div style={{ display:"flex", gap:6 }}>
+          {[{v:"all",l:"All"},{v:"active",l:"Active"},{v:"suspended",l:"Suspended"},{v:"expiring",l:"Expiring"}].map(f => (
+            <button key={f.v} onClick={() => setFilter(f.v)} style={{
+              padding:"8px 16px", borderRadius:10, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:font,
+              border:`1.5px solid ${filter===f.v ? C.accent : C.border}`,
+              background: filter===f.v ? C.accentDim : "transparent",
+              color: filter===f.v ? C.accent : C.textDim,
+            }}>{f.l}</button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
+        <table style={{ width:"100%", borderCollapse:"collapse" }}>
+          <thead>
+            <tr style={{ borderBottom:`1px solid ${C.border}` }}>
+              {["Customer","Phone","Package","Expiry","Status","Actions"].map(h => (
+                <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:0.5 }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr><td colSpan={6} style={{ padding:40, textAlign:"center", color:C.textMuted }}>No customers found</td></tr>
+            ) : filtered.map(c => {
+              const d = daysUntil(c.expiry_date)
+              return (
+                <tr key={c.id} style={{ borderBottom:`1px solid ${C.border}` }}
+                  onMouseEnter={e => e.currentTarget.style.background = C.cardHover}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  <td style={{ padding:"12px 16px", fontSize:14, fontWeight:600 }}>{c.name}</td>
+                  <td style={{ padding:"12px 16px", fontSize:13, color:C.textDim, fontFamily:fontMono }}>{c.phone}</td>
+                  <td style={{ padding:"12px 16px" }}>
+                    <div>
+                      <p style={{ fontSize:13, fontWeight:600 }}>{c.package_name}</p>
+                      <p style={{ fontSize:12, color:C.textMuted }}>₨{c.package_price}</p>
+                    </div>
+                  </td>
+                  <td style={{ padding:"12px 16px" }}>
+                    <div>
+                      <p style={{ fontSize:13 }}>{formatDate(c.expiry_date)}</p>
+                      <p style={{ fontSize:11, color: d < 0 ? C.danger : d <= 3 ? C.warn : C.textMuted }}>
+                        {d < 0 ? `${Math.abs(d)}d overdue` : d === 0 ? "Today" : `${d}d left`}
+                      </p>
+                    </div>
+                  </td>
+                  <td style={{ padding:"12px 16px" }}>
+                    <Badge color={c.status==="active" ? C.accent : C.danger}>{c.status}</Badge>
+                  </td>
+                  <td style={{ padding:"12px 16px" }}>
+                    <div style={{ display:"flex", gap:6 }}>
+                      <button title="Edit" onClick={() => openEdit(c)}
+                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted }}
+                        onMouseEnter={e => { e.currentTarget.style.color=C.blue; e.currentTarget.style.borderColor=C.blue }}
+                        onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                        <Icon d={Icons.edit} size={13}/>
+                      </button>
+                      <button title="Send WhatsApp" onClick={() => handleSendManual(c)}
+                        disabled={sendingId === c.id}
+                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted, fontSize:12, display:"flex", alignItems:"center", gap:4 }}
+                        onMouseEnter={e => { e.currentTarget.style.color=C.accent; e.currentTarget.style.borderColor=C.accent }}
+                        onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                        <Icon d={Icons.send} size={13}/> {sendingId===c.id ? "..." : "WA"}
+                      </button>
+                      <button title={c.status==="active"?"Suspend":"Activate"} onClick={() => handleToggleStatus(c)}
+                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted, fontSize:12 }}
+                        onMouseEnter={e => { e.currentTarget.style.color=c.status==="active"?C.danger:C.accent; e.currentTarget.style.borderColor=c.status==="active"?C.danger:C.accent }}
+                        onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                        {c.status==="active" ? "Suspend" : "Activate"}
+                      </button>
+                      <button title="Delete" onClick={() => handleDelete(c.id)}
+                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted }}
+                        onMouseEnter={e => { e.currentTarget.style.color=C.danger; e.currentTarget.style.borderColor=C.danger }}
+                        onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                        <Icon d={Icons.trash} size={13}/>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {showAdd && (
+        <Modal title="Add New Customer" onClose={() => setShowAdd(false)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <Input label="Full Name *" value={form.name} onChange={v => setForm(f=>({...f,name:v}))} placeholder="Ahmed Khan"/>
+            <Input label="Phone Number *" value={form.phone} onChange={v => setForm(f=>({...f,phone:v}))} placeholder="03001234567"/>
+            <Select label="Package" value={form.package_name} onChange={handlePackageChange}
+              options={packages.length > 0
+                ? packages.map(p => ({ value: p.name, label: `${p.name} - ₨${p.price}` }))
+                : [{ value:"20 Mbps", label:"20 Mbps - ₨1500" }]}
+            />
+            <Input label="Price (₨)" value={String(form.package_price)} onChange={v => setForm(f=>({...f,package_price:Number(v)}))} type="number" placeholder="1500"/>
+            <Input label="Expiry Date *" value={form.expiry_date} onChange={v => setForm(f=>({...f,expiry_date:v}))} type="date"/>
+            <div style={{ display:"flex", gap:10, marginTop:8 }}>
+              <Button full onClick={handleAdd} loading={loading}>Add Customer</Button>
+              <Button full variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {editCustomer && (
+        <Modal title="Edit Customer" onClose={() => setEditCustomer(null)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <Input label="Full Name *" value={editForm.name} onChange={v => setEditForm(f=>({...f,name:v}))} placeholder="Ahmed Khan"/>
+            <Input label="Phone Number *" value={editForm.phone} onChange={v => setEditForm(f=>({...f,phone:v}))} placeholder="03001234567"/>
+            <Select label="Package" value={editForm.package_name} onChange={v => {
+              const pkg = packages.find(p => p.name === v)
+              setEditForm(f => ({ ...f, package_name: v, package_price: pkg ? pkg.price : f.package_price }))
+            }}
+              options={packages.length > 0
+                ? packages.map(p => ({ value: p.name, label: `${p.name} - ₨${p.price}` }))
+                : [{ value: editForm.package_name, label: `${editForm.package_name} - ₨${editForm.package_price}` }]}
+            />
+            <Input label="Price (₨)" value={String(editForm.package_price)} onChange={v => setEditForm(f=>({...f,package_price:Number(v)}))} type="number" placeholder="1500"/>
+            <Input label="Expiry Date *" value={editForm.expiry_date} onChange={v => setEditForm(f=>({...f,expiry_date:v}))} type="date"/>
+            <div style={{ display:"flex", gap:10, marginTop:8 }}>
+              <Button full onClick={handleEdit} loading={loading}>Save Changes</Button>
+              <Button full variant="ghost" onClick={() => setEditCustomer(null)}>Cancel</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// ─── NOTIFICATIONS PAGE ──────────────────────────────────
+const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }) => {
+  const [sending, setSending] = useState(false)
+
+  const handleSendAll = async () => {
+    setSending(true)
+    let sent = 0, failed = 0
+    const today = new Date(); today.setHours(0,0,0,0)
+
+    for (const c of customers.filter(cu => cu.status === "active")) {
+      const d = daysUntil(c.expiry_date)
+      let messageType = null
+      let message = null
+
+      if (d === 7) { messageType = "7-day reminder"; message = templates.reminder7(c.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
+      else if (d === 3) { messageType = "3-day reminder"; message = templates.reminder3(c.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
+      else if (d === 0) { messageType = "expiry notice"; message = templates.expiryToday(c.name, c.package_name, provider.phone) }
+      else if (d < 0 && d >= -3) { messageType = "overdue warning"; message = templates.overdue(c.name, c.package_name, Math.abs(d), provider.phone) }
+
+      if (!messageType) continue
+
+      try {
+        await sendWhatsApp({ phone: c.phone, message })
+        await supabase.from('message_logs').insert({
+          provider_id: provider.id, customer_id: c.id,
+          customer_name: c.name, phone: c.phone,
+          message_type: messageType, message_body: message, status: 'sent',
+        })
+        sent++
+      } catch (err) {
+        await supabase.from('message_logs').insert({
+          provider_id: provider.id, customer_id: c.id,
+          customer_name: c.name, phone: c.phone,
+          message_type: messageType, status: 'failed', error_message: err.message,
+        })
+        failed++
+      }
+    }
+    setSending(false)
+    showToast(`Done: ${sent} sent, ${failed} failed`)
+    refreshLogs()
+  }
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+        <div>
+          <h2 style={{ fontSize:26, fontWeight:800 }}>Notifications</h2>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>WhatsApp message history</p>
+        </div>
+        <Button onClick={handleSendAll} icon="send" loading={sending}>
+          Run Auto Reminders
+        </Button>
+      </div>
+
+      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
+        <table style={{ width:"100%", borderCollapse:"collapse" }}>
+          <thead>
+            <tr style={{ borderBottom:`1px solid ${C.border}` }}>
+              {["Customer","Phone","Type","Status","Date"].map(h => (
+                <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:0.5 }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {logs.length === 0 ? (
+              <tr><td colSpan={5} style={{ padding:40, textAlign:"center", color:C.textMuted }}>No messages sent yet</td></tr>
+            ) : logs.map(log => (
+              <tr key={log.id} style={{ borderBottom:`1px solid ${C.border}` }}
+                onMouseEnter={e => e.currentTarget.style.background = C.cardHover}
+                onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                <td style={{ padding:"12px 16px", fontSize:14, fontWeight:600 }}>{log.customer_name}</td>
+                <td style={{ padding:"12px 16px", fontSize:13, color:C.textDim, fontFamily:fontMono }}>{log.phone}</td>
+                <td style={{ padding:"12px 16px" }}><Badge color={C.blue}>{log.message_type}</Badge></td>
+                <td style={{ padding:"12px 16px" }}><Badge color={log.status==="sent"?C.accent:C.danger}>{log.status}</Badge></td>
+                <td style={{ padding:"12px 16px", fontSize:12, color:C.textMuted, fontFamily:fontMono }}>{formatDate(log.sent_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// ─── SETTINGS PAGE ───────────────────────────────────────
+const SettingsPage = ({ provider, setProvider, showToast }) => {
+  const [form, setForm] = useState({
+    phone: provider?.phone || "",
+    city: provider?.city || "",
+  })
+  const [loading, setLoading] = useState(false)
+  const [testing, setTesting] = useState(false)
+
+  const handleSave = async () => {
+    setLoading(true)
+    try {
+      const { error } = await supabase.from('providers')
+        .update({ phone: form.phone, city: form.city })
+        .eq('id', provider.id)
+      if (error) throw error
+      setProvider(p => ({ ...p, ...form }))
+      showToast("Settings saved")
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleTest = async () => {
+    if (!form.phone) { showToast("Enter your business phone first", "error"); return }
+    setTesting(true)
+    try {
+      await sendWhatsApp({ phone: form.phone, message: "✅ RenewPro: WhatsApp connection test successful!" })
+      showToast("Test message sent!")
+    } catch (err) {
+      showToast("Test failed: " + err.message, "error")
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <div>
+      <div style={{ marginBottom:32 }}>
+        <h2 style={{ fontSize:26, fontWeight:800 }}>Settings</h2>
+        <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Business info & WhatsApp test</p>
+      </div>
+
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:24, maxWidth:800 }}>
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
+          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:20, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={Icons.settings} size={18} color={C.blue}/> Business Info
+          </h3>
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <Input label="Your Business Phone" value={form.phone} onChange={v => setForm(f=>({...f,phone:v}))} placeholder="03001234567"/>
+            <Input label="City" value={form.city} onChange={v => setForm(f=>({...f,city:v}))} placeholder="Karachi"/>
+            <p style={{ fontSize:12, color:C.textMuted }}>This phone appears in WhatsApp messages sent to your customers.</p>
+            <Button onClick={handleSave} loading={loading} icon="check">Save Settings</Button>
+          </div>
+        </div>
+
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
+          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:20, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={Icons.send} size={18} color={C.accent}/> WhatsApp (Meta API)
+          </h3>
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div style={{ padding:"12px 14px", background:C.accentDim, borderRadius:10, border:`1px solid ${C.accent}30` }}>
+              <p style={{ fontSize:13, color:C.accent, fontWeight:600 }}>✅ Connected via Meta Cloud API</p>
+              <p style={{ fontSize:12, color:C.textMuted, marginTop:4 }}>Using official WhatsApp Business API</p>
+            </div>
+            <p style={{ fontSize:12, color:C.textMuted }}>Save your business phone above, then test the connection.</p>
+            <Button onClick={handleTest} variant="outline" loading={testing} icon="send" small>Send Test Message to My Number</Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── SIDEBAR ─────────────────────────────────────────────
+const Sidebar = ({ active, setActive, provider, onLogout }) => {
+  const items = [
+    { id:"dashboard", icon:"dashboard", label:"Dashboard" },
+    { id:"customers", icon:"users", label:"Customers" },
+    { id:"notifications", icon:"bell", label:"Notifications" },
+    { id:"settings", icon:"settings", label:"Settings" },
+  ]
+  return (
+    <div style={{ width:240, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"24px 16px", display:"flex", flexDirection:"column" }}>
+      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
+        <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+          <Icon d={Icons.wifi} size={18} color="#fff"/>
+        </div>
+        <div>
+          <p style={{ fontSize:16, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+          <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
+        </div>
+      </div>
+
+      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
+        {items.map(item => (
+          <button key={item.id} onClick={() => setActive(item.id)} style={{
+            display:"flex", alignItems:"center", gap:12, padding:"11px 14px",
+            borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500,
+            fontFamily:font, transition:"all 0.2s", textAlign:"left",
+            background: active === item.id ? C.accentDim : "transparent",
+            color: active === item.id ? C.accent : C.textDim,
+          }}>
+            <Icon d={Icons[item.icon]} size={18}/>{item.label}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
+        {provider && (
+          <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
+            <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
+            <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan</p>
+          </div>
+        )}
+        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
+          <Icon d={Icons.logout} size={18}/>Logout
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─── LOGIN PAGE ──────────────────────────────────────────
+
+const LoginPage = ({ onLogin }) => {
+  const [isSignup, setIsSignup] = useState(false)
+  const [form, setForm] = useState({ email:"", password:"", name:"", company:"", city:"", phone:"" })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+
+  const handleSubmit = async () => {
+    setError(""); setLoading(true)
+    try {
+      if (isSignup) {
+        if (!form.name || !form.company || !form.email || !form.password) throw new Error("Please fill all fields")
+        await signUp(form)
+        setError("✅ Account created! Check your email to confirm, then login.")
+        setIsSignup(false)
+      } else {
+        const data = await signIn({ email: form.email, password: form.password })
+        const provider = await getProvider(data.user.id)
+        onLogin(data.user, provider)
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center",
+      background:`radial-gradient(ellipse at 30% 20%, rgba(6,214,160,0.06) 0%, transparent 50%), ${C.bg}` }}>
+      <div className="fade-in" style={{ width:"100%", maxWidth:420, padding:20 }}>
+        <div style={{ textAlign:"center", marginBottom:40 }}>
+          <div style={{ width:64, height:64, borderRadius:18, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"inline-flex", alignItems:"center", justifyContent:"center", marginBottom:16 }}>
+            <Icon d={Icons.wifi} size={32} color="#fff"/>
+          </div>
+          <h1 style={{ fontSize:28, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></h1>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:6 }}>Smart subscription renewal automation</p>
+        </div>
+
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:20, padding:32 }}>
+          <div style={{ display:"flex", background:C.bg, borderRadius:12, padding:4, marginBottom:24 }}>
+            {["Login","Sign Up"].map((t,i) => (
+              <button key={t} onClick={() => setIsSignup(i===1)} style={{
+                flex:1, padding:"10px 0", borderRadius:10, border:"none", fontSize:14, fontWeight:600,
+                fontFamily:font, cursor:"pointer", transition:"all 0.2s",
+                background: (i===0 ? !isSignup : isSignup) ? C.accent : "transparent",
+                color: (i===0 ? !isSignup : isSignup) ? C.bg : C.textMuted,
+              }}>{t}</button>
+            ))}
+          </div>
+
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            {isSignup && <Input label="Full Name" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} placeholder="Your name"/>}
+            {isSignup && <Input label="Company / ISP Name" value={form.company} onChange={v=>setForm(f=>({...f,company:v}))} placeholder="FastNet WiFi"/>}
+            {isSignup && <Input label="Phone" value={form.phone} onChange={v=>setForm(f=>({...f,phone:v}))} placeholder="03001234567"/>}
+            {isSignup && <Input label="City" value={form.city} onChange={v=>setForm(f=>({...f,city:v}))} placeholder="Karachi"/>}
+            <Input label="Email" value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} placeholder="you@company.com" type="email"/>
+            <Input label="Password" value={form.password} onChange={v=>setForm(f=>({...f,password:v}))} placeholder="••••••••" type="password"/>
+            {error && <p style={{ fontSize:13, color: error.startsWith("✅") ? C.accent : C.danger, padding:"8px 12px", background: error.startsWith("✅") ? C.accentDim : C.dangerDim, borderRadius:8 }}>{error}</p>}
+            <Button full onClick={handleSubmit} icon="zap" loading={loading}>
+              {isSignup ? "Start Free Trial →" : "Login →"}
+            </Button>
+          </div>
+
+          {isSignup && <p style={{ textAlign:"center", fontSize:12, color:C.textMuted, marginTop:16 }}>✨ 3-day free trial · No credit card required</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── MAIN APP ────────────────────────────────────────────
+export default function ProviderDashboard() {
+  const [user, setUser] = useState(null)
+  const [provider, setProvider] = useState(null)
+  const [customers, setCustomers] = useState([])
+  const [packages, setPackages] = useState([])
+  const [logs, setLogs] = useState([])
+  const [active, setActive] = useState("dashboard")
+  const [loading, setLoading] = useState(true)
+  const [toast, setToast] = useState(null)
+
+  const showToast = useCallback((message, type="success") => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3500)
+  }, [])
+
+  // Check session on mount
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session?.user) {
+        try {
+          const prov = await getProvider(session.user.id)
+          setUser(session.user)
+          setProvider(prov)
+        } catch (_) {}
+      }
+      setLoading(false)
+    })
+  }, [])
+
+  // Load data when provider is set
+  useEffect(() => {
+    if (!provider) return
+    fetchCustomers()
+    fetchPackages()
+    fetchLogs()
+  }, [provider])
+
+  const fetchCustomers = async () => {
+    const { data } = await supabase.from('customers').select('*').eq('provider_id', provider.id).order('expiry_date', { ascending: true })
+    if (data) setCustomers(data)
+  }
+
+  const fetchPackages = async () => {
+    const { data } = await supabase.from('packages').select('*').eq('provider_id', provider.id).eq('is_active', true)
+    if (data) setPackages(data)
+  }
+
+  const fetchLogs = async () => {
+    const { data } = await supabase.from('message_logs').select('*').eq('provider_id', provider.id).order('sent_at', { ascending: false }).limit(100)
+    if (data) setLogs(data)
+  }
+
+  const handleLogin = (user, prov) => {
+    setUser(user)
+    setProvider(prov)
+  }
+
+  const handleLogout = async () => {
+    await signOut()
+    setUser(null); setProvider(null); setCustomers([]); setLogs([])
+  }
+
+  if (loading) return (
+    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:C.bg }}>
+      <p style={{ color:C.textMuted, fontSize:16 }}>Loading...</p>
+    </div>
+  )
+
+  if (!user || !provider) return (
+    <>
+      <style>{globalStyles}</style>
+      <LoginPage onLogin={handleLogin}/>
+    </>
+  )
+
+  return (
+    <>
+      <style>{globalStyles}</style>
+      <div style={{ display:"flex", minHeight:"100vh" }}>
+        <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout}/>
+        <main style={{ flex:1, padding:32, overflowY:"auto" }}>
+          {active === "dashboard" && <DashboardPage customers={customers} logs={logs}/>}
+          {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
+          {active === "notifications" && <NotificationsPage logs={logs} customers={customers} provider={provider} showToast={showToast} refreshLogs={fetchLogs}/>}
+          {active === "settings" && <SettingsPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
+        </main>
+      </div>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)}/>}
+    </>
+  )
+}
