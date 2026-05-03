@@ -56,7 +56,7 @@ create table if not exists message_logs (
   customer_id uuid references customers(id) on delete cascade,
   customer_name text,
   phone text,
-  message_type text not null check (message_type in ('7-day reminder','3-day reminder','expiry notice','overdue warning','suspended notice','manual')),
+  message_type text not null check (message_type in ('7-day reminder','3-day reminder','1-day reminder','expiry notice','overdue warning','suspended notice','manual')),
   message_body text,
   status text not null default 'pending' check (status in ('pending','sent','failed')),
   error_message text,

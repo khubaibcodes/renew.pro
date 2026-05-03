@@ -11,20 +11,23 @@ export async function sendWhatsApp({ phone, message }) {
   return data
 }
 
-// Message templates
+// Message templates — providerName shown to customer so they know who is messaging
 export const templates = {
-  reminder7: (name, packageName, expiryDate, providerPhone) =>
-    `Assalam o Alaikum *${name}* bhai! 👋\n\nAapka *${packageName}* package *7 din* mein expire ho raha hai.\n\n📅 Expiry: *${expiryDate}*\n\nRenewal ke liye rabita karein:\n📞 ${providerPhone}\n\n_RenewPro_`,
+  reminder7: (name, providerName, packageName, expiryDate, providerPhone) =>
+    `Assalam o Alaikum *${name}* bhai! 👋\n\n*${providerName}* ki taraf se:\n\nAapka *${packageName}* WiFi package *7 din* mein expire ho raha hai.\n\n📅 Expiry: *${expiryDate}*\n\nRenew karne ke liye rabta karein:\n📞 ${providerPhone}\n\nShukriya! 🙏`,
 
-  reminder3: (name, packageName, expiryDate, providerPhone) =>
-    `⚠️ *${name}* bhai, reminder!\n\nAapka *${packageName}* package sirf *3 din* mein expire ho raha hai.\n\n📅 Expiry: *${expiryDate}*\n\nAbhi renew karwayein:\n📞 ${providerPhone}`,
+  reminder3: (name, providerName, packageName, expiryDate, providerPhone) =>
+    `⚠️ *${name}* bhai!\n\n*${providerName}* ki taraf se:\n\nAapka *${packageName}* package sirf *3 din* mein expire ho raha hai.\n\n📅 Expiry: *${expiryDate}*\n\nAbhi renew karwayein:\n📞 ${providerPhone}`,
 
-  expiryToday: (name, packageName, providerPhone) =>
-    `🔴 *${name}* bhai!\n\nAapka *${packageName}* package *aaj expire* ho raha hai.\n\nService jaari rakhne ke liye turant rabita karein:\n📞 ${providerPhone}`,
+  reminder1: (name, providerName, packageName, expiryDate, providerPhone) =>
+    `🔔 *${name}* bhai!\n\n*${providerName}* ki taraf se:\n\nAapka *${packageName}* package *kal expire* ho raha hai.\n\n📅 Expiry: *${expiryDate}*\n\nAaj hi renew karwayein:\n📞 ${providerPhone}`,
 
-  overdue: (name, packageName, daysOverdue, providerPhone) =>
-    `❌ *${name}* bhai\n\nAapka *${packageName}* package *${daysOverdue} din* pehle expire ho gaya hai.\n\nAbhi payment karein warna service suspend ho jayegi.\n📞 ${providerPhone}`,
+  expiryToday: (name, providerName, packageName, providerPhone) =>
+    `🔴 *${name}* bhai!\n\n*${providerName}* ki taraf se:\n\nAapka *${packageName}* package *aaj expire* ho raha hai.\n\nService jaari rakhne ke liye turant rabta karein:\n📞 ${providerPhone}`,
 
-  suspended: (name, providerPhone) =>
-    `🚫 *${name}* bhai\n\nAapki WiFi service *suspend* kar di gayi hai.\n\nDobara connect karne ke liye payment karein:\n📞 ${providerPhone}`,
+  overdue: (name, providerName, packageName, daysOverdue, providerPhone) =>
+    `❌ *${name}* bhai\n\n*${providerName}* ki taraf se:\n\nAapka *${packageName}* package *${daysOverdue} din* pehle expire ho gaya hai.\n\nAbhi payment karein warna service suspend ho jayegi.\n📞 ${providerPhone}`,
+
+  suspended: (name, providerName, providerPhone) =>
+    `🚫 *${name}* bhai\n\n*${providerName}* ki taraf se:\n\nAapki WiFi service *suspend* kar di gayi hai payment na hone ki wajah se.\n\nDobara connect karne ke liye payment karein:\n📞 ${providerPhone}`,
 }

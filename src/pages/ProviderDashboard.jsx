@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { supabase } from "../lib/supabase"
 import { signIn, signUp, signOut, getProvider } from "../lib/auth"
 import { sendWhatsApp, templates } from "../lib/whatsapp"
@@ -10,6 +10,11 @@ const daysUntil = (dateStr) => {
   return Math.ceil((exp - today) / 86400000)
 }
 const formatDate = (d) => new Date(d).toLocaleDateString("en-PK", { day:"numeric", month:"short", year:"numeric" })
+const addDays = (dateStr, days) => {
+  const d = new Date(dateStr)
+  d.setDate(d.getDate() + days)
+  return d.toISOString().split("T")[0]
+}
 
 // ─── Icons ───────────────────────────────────────────────
 const Icon = ({ d, size = 20, color = "currentColor" }) => (
@@ -34,6 +39,10 @@ const Icons = {
   settings: "M12 15a3 3 0 100-6 3 3 0 000 6z",
   zap: "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
   refresh: "M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0114.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0020.49 15",
+  package: "M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z",
+  upload: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4 M17 8l-5-5-5 5 M12 3v12",
+  dollar: "M12 1v22 M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
+  calendar: "M3 9h18 M3 4h18v16H3z M8 2v4 M16 2v4",
 }
 
 // ─── Colors ──────────────────────────────────────────────
@@ -70,8 +79,9 @@ const Button = ({ children, onClick, variant="primary", icon, small, full, disab
     danger:  { bg: C.danger, color: "#fff" },
     ghost:   { bg: "transparent", color: C.textDim, border: C.border },
     outline: { bg: "transparent", color: C.accent, border: C.accent },
+    warn:    { bg: C.warn, color: "#0B0F1A" },
   }
-  const s = styles[variant]
+  const s = styles[variant] || styles.primary
   return (
     <button onClick={onClick} disabled={disabled || loading}
       style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8,
@@ -130,12 +140,12 @@ const StatCard = ({ title, value, subtitle, icon, color }) => (
   </div>
 )
 
-const Modal = ({ title, children, onClose }) => (
+const Modal = ({ title, children, onClose, wide }) => (
   <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", backdropFilter:"blur(8px)",
     display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }} onClick={onClose}>
     <div onClick={e => e.stopPropagation()} className="fade-in"
       style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:20,
-        padding:32, width:"90%", maxWidth:500, maxHeight:"85vh", overflowY:"auto" }}>
+        padding:32, width:"90%", maxWidth: wide ? 700 : 500, maxHeight:"85vh", overflowY:"auto" }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
         <h3 style={{ fontSize:20, fontWeight:700 }}>{title}</h3>
         <button onClick={onClose} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer" }}>
@@ -158,8 +168,28 @@ const Toast = ({ message, type, onClose }) => (
   </div>
 )
 
+// ─── TRIAL BANNER ─────────────────────────────────────────
+const TrialBanner = ({ provider }) => {
+  if (provider.status !== "trial" || !provider.trial_end) return null
+  const d = daysUntil(provider.trial_end)
+  if (d < 0) return (
+    <div style={{ background:C.dangerDim, border:`1px solid ${C.danger}30`, borderRadius:12, padding:"12px 20px", marginBottom:24, display:"flex", alignItems:"center", gap:10 }}>
+      <Icon d={Icons.alert} size={18} color={C.danger}/>
+      <p style={{ fontSize:13, color:C.danger, fontWeight:600 }}>Aapka trial expire ho gaya hai. Upgrade karein service jaari rakhne ke liye.</p>
+    </div>
+  )
+  return (
+    <div style={{ background:C.warnDim, border:`1px solid ${C.warn}30`, borderRadius:12, padding:"12px 20px", marginBottom:24, display:"flex", alignItems:"center", gap:10 }}>
+      <Icon d={Icons.clock} size={18} color={C.warn}/>
+      <p style={{ fontSize:13, color:C.warn, fontWeight:600 }}>
+        Free trial: <strong>{d === 0 ? "aaj expire ho raha hai" : `${d} din baqi hain`}</strong> — {formatDate(provider.trial_end)} tak
+      </p>
+    </div>
+  )
+}
+
 // ─── DASHBOARD PAGE ──────────────────────────────────────
-const DashboardPage = ({ customers, logs }) => {
+const DashboardPage = ({ customers, logs, provider }) => {
   const active = customers.filter(c => c.status === "active").length
   const suspended = customers.filter(c => c.status === "suspended").length
   const expiringIn7 = customers.filter(c => { const d = daysUntil(c.expiry_date); return d >= 0 && d <= 7 && c.status === "active" })
@@ -167,6 +197,7 @@ const DashboardPage = ({ customers, logs }) => {
 
   return (
     <div>
+      <TrialBanner provider={provider}/>
       <div style={{ marginBottom:32 }}>
         <h2 style={{ fontSize:26, fontWeight:800, letterSpacing:-0.5 }}>Dashboard</h2>
         <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Overview of your WiFi business</p>
@@ -228,13 +259,16 @@ const DashboardPage = ({ customers, logs }) => {
 // ─── CUSTOMERS PAGE ──────────────────────────────────────
 const CustomersPage = ({ customers, setCustomers, provider, packages, showToast }) => {
   const [showAdd, setShowAdd] = useState(false)
+  const [showImport, setShowImport] = useState(false)
   const [editCustomer, setEditCustomer] = useState(null)
   const [editForm, setEditForm] = useState({})
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState("all")
   const [loading, setLoading] = useState(false)
   const [sendingId, setSendingId] = useState(null)
+  const [extendingId, setExtendingId] = useState(null)
   const [form, setForm] = useState({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"" })
+  const fileRef = useRef()
 
   const openEdit = (c) => {
     setEditCustomer(c)
@@ -248,15 +282,8 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     setLoading(true)
     try {
       const { data, error } = await supabase.from('customers')
-        .update({
-          name: editForm.name,
-          phone: editForm.phone,
-          package_name: editForm.package_name,
-          package_price: Number(editForm.package_price),
-          expiry_date: editForm.expiry_date,
-        })
-        .eq('id', editCustomer.id)
-        .select().single()
+        .update({ name: editForm.name, phone: editForm.phone, package_name: editForm.package_name, package_price: Number(editForm.package_price), expiry_date: editForm.expiry_date })
+        .eq('id', editCustomer.id).select().single()
       if (error) throw error
       setCustomers(prev => prev.map(c => c.id === editCustomer.id ? data : c))
       setEditCustomer(null)
@@ -265,6 +292,24 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
       showToast(err.message, "error")
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Extend expiry by 30 days
+  const handleExtend = async (customer) => {
+    setExtendingId(customer.id)
+    try {
+      const newExpiry = addDays(customer.expiry_date, 30)
+      const { data, error } = await supabase.from('customers')
+        .update({ expiry_date: newExpiry, status: "active" })
+        .eq('id', customer.id).select().single()
+      if (error) throw error
+      setCustomers(prev => prev.map(c => c.id === customer.id ? data : c))
+      showToast(`${customer.name} — 30 din extend ho gaye`)
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setExtendingId(null)
     }
   }
 
@@ -288,13 +333,9 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     setLoading(true)
     try {
       const { data, error } = await supabase.from('customers').insert({
-        provider_id: provider.id,
-        name: form.name,
-        phone: form.phone,
-        package_name: form.package_name,
-        package_price: Number(form.package_price),
-        expiry_date: form.expiry_date,
-        status: 'active',
+        provider_id: provider.id, name: form.name, phone: form.phone,
+        package_name: form.package_name, package_price: Number(form.package_price),
+        expiry_date: form.expiry_date, status: 'active',
       }).select().single()
       if (error) throw error
       setCustomers(prev => [data, ...prev])
@@ -322,19 +363,10 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     if (error) { showToast(error.message, "error"); return }
     setCustomers(prev => prev.map(c => c.id === customer.id ? { ...c, status: newStatus } : c))
     showToast(`Customer ${newStatus}`)
-
-    // Send WhatsApp suspension notice
     if (newStatus === "suspended") {
       try {
-        await sendWhatsApp({
-          phone: customer.phone,
-          message: templates.suspended(customer.name, provider.phone),
-        })
-        await supabase.from('message_logs').insert({
-          provider_id: provider.id, customer_id: customer.id,
-          customer_name: customer.name, phone: customer.phone,
-          message_type: 'suspended notice', status: 'sent',
-        })
+        await sendWhatsApp({ phone: customer.phone, message: templates.suspended(customer.name, provider.name, provider.phone) })
+        await supabase.from('message_logs').insert({ provider_id: provider.id, customer_id: customer.id, customer_name: customer.name, phone: customer.phone, message_type: 'suspended notice', status: 'sent' })
       } catch (_) {}
     }
   }
@@ -343,29 +375,47 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     setSendingId(customer.id)
     const d = daysUntil(customer.expiry_date)
     let message
-    if (d >= 6) message = templates.reminder7(customer.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
-    else if (d >= 2) message = templates.reminder3(customer.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
-    else if (d >= 0) message = templates.expiryToday(customer.name, customer.package_name, provider.phone)
-    else message = templates.overdue(customer.name, customer.package_name, Math.abs(d), provider.phone)
+    if (d >= 6) message = templates.reminder7(customer.name, provider.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
+    else if (d >= 2) message = templates.reminder3(customer.name, provider.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
+    else if (d === 1) message = templates.reminder1(customer.name, provider.name, customer.package_name, formatDate(customer.expiry_date), provider.phone)
+    else if (d === 0) message = templates.expiryToday(customer.name, provider.name, customer.package_name, provider.phone)
+    else message = templates.overdue(customer.name, provider.name, customer.package_name, Math.abs(d), provider.phone)
 
     try {
       await sendWhatsApp({ phone: customer.phone, message })
-      await supabase.from('message_logs').insert({
-        provider_id: provider.id, customer_id: customer.id,
-        customer_name: customer.name, phone: customer.phone,
-        message_type: 'manual', message_body: message, status: 'sent',
-      })
+      await supabase.from('message_logs').insert({ provider_id: provider.id, customer_id: customer.id, customer_name: customer.name, phone: customer.phone, message_type: 'manual', message_body: message, status: 'sent' })
       showToast(`WhatsApp sent to ${customer.name}`)
     } catch (err) {
-      await supabase.from('message_logs').insert({
-        provider_id: provider.id, customer_id: customer.id,
-        customer_name: customer.name, phone: customer.phone,
-        message_type: 'manual', status: 'failed', error_message: err.message,
-      })
+      await supabase.from('message_logs').insert({ provider_id: provider.id, customer_id: customer.id, customer_name: customer.name, phone: customer.phone, message_type: 'manual', status: 'failed', error_message: err.message })
       showToast("Failed to send WhatsApp", "error")
     } finally {
       setSendingId(null)
     }
+  }
+
+  // CSV Import
+  const handleCSVImport = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    const text = await file.text()
+    const lines = text.trim().split("\n").slice(1) // skip header
+    let added = 0, failed = 0
+    for (const line of lines) {
+      const [name, phone, package_name, package_price, expiry_date] = line.split(",").map(s => s.trim().replace(/"/g,""))
+      if (!name || !phone || !expiry_date) { failed++; continue }
+      try {
+        const { data } = await supabase.from('customers').insert({
+          provider_id: provider.id, name, phone,
+          package_name: package_name || "20 Mbps",
+          package_price: Number(package_price) || 1500,
+          expiry_date, status: 'active',
+        }).select().single()
+        if (data) { setCustomers(prev => [data, ...prev]); added++ }
+      } catch (_) { failed++ }
+    }
+    showToast(`Import done: ${added} added, ${failed} failed`)
+    setShowImport(false)
+    e.target.value = ""
   }
 
   return (
@@ -375,7 +425,10 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
           <h2 style={{ fontSize:26, fontWeight:800 }}>Customers</h2>
           <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>{customers.length} total customers</p>
         </div>
-        <Button onClick={() => setShowAdd(true)} icon="plus">Add Customer</Button>
+        <div style={{ display:"flex", gap:10 }}>
+          <Button onClick={() => setShowImport(true)} variant="ghost" icon="upload" small>Import CSV</Button>
+          <Button onClick={() => setShowAdd(true)} icon="plus">Add Customer</Button>
+        </div>
       </div>
 
       <div style={{ display:"flex", gap:10, marginBottom:16, flexWrap:"wrap" }}>
@@ -395,11 +448,12 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
       </div>
 
       <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
+        <div style={{ overflowX:"auto" }}>
         <table style={{ width:"100%", borderCollapse:"collapse" }}>
           <thead>
             <tr style={{ borderBottom:`1px solid ${C.border}` }}>
               {["Customer","Phone","Package","Expiry","Status","Actions"].map(h => (
-                <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:0.5 }}>{h}</th>
+                <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:0.5, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -412,17 +466,17 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
                 <tr key={c.id} style={{ borderBottom:`1px solid ${C.border}` }}
                   onMouseEnter={e => e.currentTarget.style.background = C.cardHover}
                   onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-                  <td style={{ padding:"12px 16px", fontSize:14, fontWeight:600 }}>{c.name}</td>
-                  <td style={{ padding:"12px 16px", fontSize:13, color:C.textDim, fontFamily:fontMono }}>{c.phone}</td>
+                  <td style={{ padding:"12px 16px", fontSize:14, fontWeight:600, whiteSpace:"nowrap" }}>{c.name}</td>
+                  <td style={{ padding:"12px 16px", fontSize:13, color:C.textDim, fontFamily:fontMono, whiteSpace:"nowrap" }}>{c.phone}</td>
                   <td style={{ padding:"12px 16px" }}>
                     <div>
-                      <p style={{ fontSize:13, fontWeight:600 }}>{c.package_name}</p>
+                      <p style={{ fontSize:13, fontWeight:600, whiteSpace:"nowrap" }}>{c.package_name}</p>
                       <p style={{ fontSize:12, color:C.textMuted }}>₨{c.package_price}</p>
                     </div>
                   </td>
                   <td style={{ padding:"12px 16px" }}>
                     <div>
-                      <p style={{ fontSize:13 }}>{formatDate(c.expiry_date)}</p>
+                      <p style={{ fontSize:13, whiteSpace:"nowrap" }}>{formatDate(c.expiry_date)}</p>
                       <p style={{ fontSize:11, color: d < 0 ? C.danger : d <= 3 ? C.warn : C.textMuted }}>
                         {d < 0 ? `${Math.abs(d)}d overdue` : d === 0 ? "Today" : `${d}d left`}
                       </p>
@@ -432,15 +486,20 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
                     <Badge color={c.status==="active" ? C.accent : C.danger}>{c.status}</Badge>
                   </td>
                   <td style={{ padding:"12px 16px" }}>
-                    <div style={{ display:"flex", gap:6 }}>
+                    <div style={{ display:"flex", gap:5, flexWrap:"nowrap" }}>
                       <button title="Edit" onClick={() => openEdit(c)}
                         style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted }}
                         onMouseEnter={e => { e.currentTarget.style.color=C.blue; e.currentTarget.style.borderColor=C.blue }}
                         onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
                         <Icon d={Icons.edit} size={13}/>
                       </button>
-                      <button title="Send WhatsApp" onClick={() => handleSendManual(c)}
-                        disabled={sendingId === c.id}
+                      <button title="+30 Days" onClick={() => handleExtend(c)} disabled={extendingId===c.id}
+                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted, fontSize:11, fontWeight:600 }}
+                        onMouseEnter={e => { e.currentTarget.style.color=C.accent; e.currentTarget.style.borderColor=C.accent }}
+                        onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                        {extendingId===c.id ? "..." : "+30d"}
+                      </button>
+                      <button title="Send WhatsApp" onClick={() => handleSendManual(c)} disabled={sendingId === c.id}
                         style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:8, padding:"5px 8px", cursor:"pointer", color:C.textMuted, fontSize:12, display:"flex", alignItems:"center", gap:4 }}
                         onMouseEnter={e => { e.currentTarget.style.color=C.accent; e.currentTarget.style.borderColor=C.accent }}
                         onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
@@ -465,6 +524,7 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {showAdd && (
@@ -509,6 +569,146 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
           </div>
         </Modal>
       )}
+
+      {showImport && (
+        <Modal title="Import Customers via CSV" onClose={() => setShowImport(false)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <div style={{ padding:"14px 16px", background:C.bg, borderRadius:10, border:`1px solid ${C.border}` }}>
+              <p style={{ fontSize:13, color:C.textDim, marginBottom:8, fontWeight:600 }}>CSV format (first row = header):</p>
+              <p style={{ fontSize:12, color:C.textMuted, fontFamily:fontMono }}>name,phone,package_name,package_price,expiry_date</p>
+              <p style={{ fontSize:12, color:C.textMuted, fontFamily:fontMono }}>Ahmed Khan,03001234567,20 Mbps,1500,2026-06-01</p>
+            </div>
+            <input ref={fileRef} type="file" accept=".csv" onChange={handleCSVImport}
+              style={{ display:"none" }}/>
+            <Button full onClick={() => fileRef.current.click()} icon="upload">Choose CSV File</Button>
+            <Button full variant="ghost" onClick={() => setShowImport(false)}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// ─── PACKAGES PAGE ────────────────────────────────────────
+const PackagesPage = ({ packages, setPackages, provider, showToast }) => {
+  const [showAdd, setShowAdd] = useState(false)
+  const [editPkg, setEditPkg] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [form, setForm] = useState({ name:"", price:"", speed_mbps:"", description:"" })
+
+  const handleAdd = async () => {
+    if (!form.name || !form.price) { showToast("Name aur price zaroor bharen", "error"); return }
+    setLoading(true)
+    try {
+      const { data, error } = await supabase.from('packages').insert({
+        provider_id: provider.id, name: form.name, price: Number(form.price),
+        speed_mbps: Number(form.speed_mbps) || null, description: form.description || null, is_active: true,
+      }).select().single()
+      if (error) throw error
+      setPackages(prev => [...prev, data])
+      setForm({ name:"", price:"", speed_mbps:"", description:"" })
+      setShowAdd(false)
+      showToast("Package add ho gaya")
+    } catch (err) { showToast(err.message, "error") }
+    finally { setLoading(false) }
+  }
+
+  const handleEdit = async () => {
+    if (!editPkg.name || !editPkg.price) { showToast("Name aur price zaroor bharen", "error"); return }
+    setLoading(true)
+    try {
+      const { data, error } = await supabase.from('packages')
+        .update({ name: editPkg.name, price: Number(editPkg.price), speed_mbps: Number(editPkg.speed_mbps) || null, description: editPkg.description || null })
+        .eq('id', editPkg.id).select().single()
+      if (error) throw error
+      setPackages(prev => prev.map(p => p.id === editPkg.id ? data : p))
+      setEditPkg(null)
+      showToast("Package update ho gaya")
+    } catch (err) { showToast(err.message, "error") }
+    finally { setLoading(false) }
+  }
+
+  const handleDelete = async (id) => {
+    if (!confirm("Is package ko delete karen?")) return
+    const { error } = await supabase.from('packages').update({ is_active: false }).eq('id', id)
+    if (error) { showToast(error.message, "error"); return }
+    setPackages(prev => prev.filter(p => p.id !== id))
+    showToast("Package delete ho gaya")
+  }
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+        <div>
+          <h2 style={{ fontSize:26, fontWeight:800 }}>Packages</h2>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Apne WiFi plans manage karein</p>
+        </div>
+        <Button onClick={() => setShowAdd(true)} icon="plus">Add Package</Button>
+      </div>
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>
+        {packages.length === 0 && (
+          <p style={{ color:C.textMuted, fontSize:14 }}>Koi package nahi hai. Add karein!</p>
+        )}
+        {packages.map(pkg => (
+          <div key={pkg.id} className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:20 }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:12 }}>
+              <div style={{ width:40, height:40, borderRadius:10, background:C.accentDim, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                <Icon d={Icons.wifi} size={20} color={C.accent}/>
+              </div>
+              <div style={{ display:"flex", gap:6 }}>
+                <button onClick={() => setEditPkg({...pkg})}
+                  style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:7, padding:"5px 8px", cursor:"pointer", color:C.textMuted }}
+                  onMouseEnter={e => { e.currentTarget.style.color=C.blue; e.currentTarget.style.borderColor=C.blue }}
+                  onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                  <Icon d={Icons.edit} size={13}/>
+                </button>
+                <button onClick={() => handleDelete(pkg.id)}
+                  style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:7, padding:"5px 8px", cursor:"pointer", color:C.textMuted }}
+                  onMouseEnter={e => { e.currentTarget.style.color=C.danger; e.currentTarget.style.borderColor=C.danger }}
+                  onMouseLeave={e => { e.currentTarget.style.color=C.textMuted; e.currentTarget.style.borderColor=C.border }}>
+                  <Icon d={Icons.trash} size={13}/>
+                </button>
+              </div>
+            </div>
+            <p style={{ fontSize:16, fontWeight:700, marginBottom:4 }}>{pkg.name}</p>
+            {pkg.speed_mbps && <p style={{ fontSize:12, color:C.textMuted, marginBottom:8 }}>{pkg.speed_mbps} Mbps</p>}
+            {pkg.description && <p style={{ fontSize:12, color:C.textDim, marginBottom:8 }}>{pkg.description}</p>}
+            <p style={{ fontSize:24, fontWeight:800, color:C.accent, fontFamily:fontMono }}>₨{pkg.price.toLocaleString()}</p>
+            <p style={{ fontSize:11, color:C.textMuted, marginTop:2 }}>per month</p>
+          </div>
+        ))}
+      </div>
+
+      {showAdd && (
+        <Modal title="Add New Package" onClose={() => setShowAdd(false)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <Input label="Package Name *" value={form.name} onChange={v => setForm(f=>({...f,name:v}))} placeholder="20 Mbps Basic"/>
+            <Input label="Price (₨) *" value={form.price} onChange={v => setForm(f=>({...f,price:v}))} type="number" placeholder="1500"/>
+            <Input label="Speed (Mbps)" value={form.speed_mbps} onChange={v => setForm(f=>({...f,speed_mbps:v}))} type="number" placeholder="20"/>
+            <Input label="Description" value={form.description} onChange={v => setForm(f=>({...f,description:v}))} placeholder="Unlimited, 24/7 support"/>
+            <div style={{ display:"flex", gap:10, marginTop:8 }}>
+              <Button full onClick={handleAdd} loading={loading}>Add Package</Button>
+              <Button full variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {editPkg && (
+        <Modal title="Edit Package" onClose={() => setEditPkg(null)}>
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <Input label="Package Name *" value={editPkg.name} onChange={v => setEditPkg(p=>({...p,name:v}))} placeholder="20 Mbps Basic"/>
+            <Input label="Price (₨) *" value={String(editPkg.price)} onChange={v => setEditPkg(p=>({...p,price:v}))} type="number" placeholder="1500"/>
+            <Input label="Speed (Mbps)" value={String(editPkg.speed_mbps||"")} onChange={v => setEditPkg(p=>({...p,speed_mbps:v}))} type="number" placeholder="20"/>
+            <Input label="Description" value={editPkg.description||""} onChange={v => setEditPkg(p=>({...p,description:v}))} placeholder="Unlimited, 24/7 support"/>
+            <div style={{ display:"flex", gap:10, marginTop:8 }}>
+              <Button full onClick={handleEdit} loading={loading}>Save Changes</Button>
+              <Button full variant="ghost" onClick={() => setEditPkg(null)}>Cancel</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
@@ -516,38 +716,26 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
 // ─── NOTIFICATIONS PAGE ──────────────────────────────────
 const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }) => {
   const [sending, setSending] = useState(false)
+  const [search, setSearch] = useState("")
 
   const handleSendAll = async () => {
     setSending(true)
     let sent = 0, failed = 0
-    const today = new Date(); today.setHours(0,0,0,0)
-
     for (const c of customers.filter(cu => cu.status === "active")) {
       const d = daysUntil(c.expiry_date)
-      let messageType = null
-      let message = null
-
-      if (d === 7) { messageType = "7-day reminder"; message = templates.reminder7(c.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
-      else if (d === 3) { messageType = "3-day reminder"; message = templates.reminder3(c.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
-      else if (d === 0) { messageType = "expiry notice"; message = templates.expiryToday(c.name, c.package_name, provider.phone) }
-      else if (d < 0 && d >= -3) { messageType = "overdue warning"; message = templates.overdue(c.name, c.package_name, Math.abs(d), provider.phone) }
-
+      let messageType = null, message = null
+      if (d === 7) { messageType = "7-day reminder"; message = templates.reminder7(c.name, provider.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
+      else if (d === 3) { messageType = "3-day reminder"; message = templates.reminder3(c.name, provider.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
+      else if (d === 1) { messageType = "1-day reminder"; message = templates.reminder1(c.name, provider.name, c.package_name, formatDate(c.expiry_date), provider.phone) }
+      else if (d === 0) { messageType = "expiry notice"; message = templates.expiryToday(c.name, provider.name, c.package_name, provider.phone) }
+      else if (d < 0 && d >= -3) { messageType = "overdue warning"; message = templates.overdue(c.name, provider.name, c.package_name, Math.abs(d), provider.phone) }
       if (!messageType) continue
-
       try {
         await sendWhatsApp({ phone: c.phone, message })
-        await supabase.from('message_logs').insert({
-          provider_id: provider.id, customer_id: c.id,
-          customer_name: c.name, phone: c.phone,
-          message_type: messageType, message_body: message, status: 'sent',
-        })
+        await supabase.from('message_logs').insert({ provider_id: provider.id, customer_id: c.id, customer_name: c.name, phone: c.phone, message_type: messageType, message_body: message, status: 'sent' })
         sent++
       } catch (err) {
-        await supabase.from('message_logs').insert({
-          provider_id: provider.id, customer_id: c.id,
-          customer_name: c.name, phone: c.phone,
-          message_type: messageType, status: 'failed', error_message: err.message,
-        })
+        await supabase.from('message_logs').insert({ provider_id: provider.id, customer_id: c.id, customer_name: c.name, phone: c.phone, message_type: messageType, status: 'failed', error_message: err.message })
         failed++
       }
     }
@@ -556,6 +744,10 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
     refreshLogs()
   }
 
+  const filteredLogs = logs.filter(l =>
+    !search || l.customer_name?.toLowerCase().includes(search.toLowerCase()) || l.phone?.includes(search)
+  )
+
   return (
     <div>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
@@ -563,9 +755,11 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
           <h2 style={{ fontSize:26, fontWeight:800 }}>Notifications</h2>
           <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>WhatsApp message history</p>
         </div>
-        <Button onClick={handleSendAll} icon="send" loading={sending}>
-          Run Auto Reminders
-        </Button>
+        <Button onClick={handleSendAll} icon="send" loading={sending}>Run Auto Reminders</Button>
+      </div>
+
+      <div style={{ marginBottom:16 }}>
+        <Input value={search} onChange={setSearch} placeholder="Search customer name or phone..." icon="search"/>
       </div>
 
       <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
@@ -578,9 +772,9 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
             </tr>
           </thead>
           <tbody>
-            {logs.length === 0 ? (
-              <tr><td colSpan={5} style={{ padding:40, textAlign:"center", color:C.textMuted }}>No messages sent yet</td></tr>
-            ) : logs.map(log => (
+            {filteredLogs.length === 0 ? (
+              <tr><td colSpan={5} style={{ padding:40, textAlign:"center", color:C.textMuted }}>No messages found</td></tr>
+            ) : filteredLogs.map(log => (
               <tr key={log.id} style={{ borderBottom:`1px solid ${C.border}` }}
                 onMouseEnter={e => e.currentTarget.style.background = C.cardHover}
                 onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
@@ -600,27 +794,19 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
 
 // ─── SETTINGS PAGE ───────────────────────────────────────
 const SettingsPage = ({ provider, setProvider, showToast }) => {
-  const [form, setForm] = useState({
-    phone: provider?.phone || "",
-    city: provider?.city || "",
-  })
+  const [form, setForm] = useState({ phone: provider?.phone || "", city: provider?.city || "" })
   const [loading, setLoading] = useState(false)
   const [testing, setTesting] = useState(false)
 
   const handleSave = async () => {
     setLoading(true)
     try {
-      const { error } = await supabase.from('providers')
-        .update({ phone: form.phone, city: form.city })
-        .eq('id', provider.id)
+      const { error } = await supabase.from('providers').update({ phone: form.phone, city: form.city }).eq('id', provider.id)
       if (error) throw error
       setProvider(p => ({ ...p, ...form }))
       showToast("Settings saved")
-    } catch (err) {
-      showToast(err.message, "error")
-    } finally {
-      setLoading(false)
-    }
+    } catch (err) { showToast(err.message, "error") }
+    finally { setLoading(false) }
   }
 
   const handleTest = async () => {
@@ -629,11 +815,8 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
     try {
       await sendWhatsApp({ phone: form.phone, message: "✅ RenewPro: WhatsApp connection test successful!" })
       showToast("Test message sent!")
-    } catch (err) {
-      showToast("Test failed: " + err.message, "error")
-    } finally {
-      setTesting(false)
-    }
+    } catch (err) { showToast("Test failed: " + err.message, "error") }
+    finally { setTesting(false) }
   }
 
   return (
@@ -642,7 +825,6 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
         <h2 style={{ fontSize:26, fontWeight:800 }}>Settings</h2>
         <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Business info & WhatsApp test</p>
       </div>
-
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:24, maxWidth:800 }}>
         <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
           <h3 style={{ fontSize:16, fontWeight:700, marginBottom:20, display:"flex", alignItems:"center", gap:8 }}>
@@ -651,22 +833,21 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <Input label="Your Business Phone" value={form.phone} onChange={v => setForm(f=>({...f,phone:v}))} placeholder="03001234567"/>
             <Input label="City" value={form.city} onChange={v => setForm(f=>({...f,city:v}))} placeholder="Karachi"/>
-            <p style={{ fontSize:12, color:C.textMuted }}>This phone appears in WhatsApp messages sent to your customers.</p>
+            <p style={{ fontSize:12, color:C.textMuted }}>Yeh phone number WhatsApp messages mein customers ko dikhega.</p>
             <Button onClick={handleSave} loading={loading} icon="check">Save Settings</Button>
           </div>
         </div>
-
         <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
           <h3 style={{ fontSize:16, fontWeight:700, marginBottom:20, display:"flex", alignItems:"center", gap:8 }}>
-            <Icon d={Icons.send} size={18} color={C.accent}/> WhatsApp (Meta API)
+            <Icon d={Icons.send} size={18} color={C.accent}/> WhatsApp (WaSenderAPI)
           </h3>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             <div style={{ padding:"12px 14px", background:C.accentDim, borderRadius:10, border:`1px solid ${C.accent}30` }}>
-              <p style={{ fontSize:13, color:C.accent, fontWeight:600 }}>✅ Connected via Meta Cloud API</p>
-              <p style={{ fontSize:12, color:C.textMuted, marginTop:4 }}>Using official WhatsApp Business API</p>
+              <p style={{ fontSize:13, color:C.accent, fontWeight:600 }}>✅ Connected via WaSenderAPI</p>
+              <p style={{ fontSize:12, color:C.textMuted, marginTop:4 }}>Aapke number se messages jayenge</p>
             </div>
-            <p style={{ fontSize:12, color:C.textMuted }}>Save your business phone above, then test the connection.</p>
-            <Button onClick={handleTest} variant="outline" loading={testing} icon="send" small>Send Test Message to My Number</Button>
+            <p style={{ fontSize:12, color:C.textMuted }}>Upar business phone save karein, phir test karein.</p>
+            <Button onClick={handleTest} variant="outline" loading={testing} icon="send" small>Send Test Message</Button>
           </div>
         </div>
       </div>
@@ -679,6 +860,7 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
   const items = [
     { id:"dashboard", icon:"dashboard", label:"Dashboard" },
     { id:"customers", icon:"users", label:"Customers" },
+    { id:"packages", icon:"package", label:"Packages" },
     { id:"notifications", icon:"bell", label:"Notifications" },
     { id:"settings", icon:"settings", label:"Settings" },
   ]
@@ -693,7 +875,6 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
           <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
         </div>
       </div>
-
       <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
         {items.map(item => (
           <button key={item.id} onClick={() => setActive(item.id)} style={{
@@ -707,12 +888,11 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
           </button>
         ))}
       </div>
-
       <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
         {provider && (
           <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
             <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
-            <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan</p>
+            <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
           </div>
         )}
         <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
@@ -724,7 +904,6 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
 }
 
 // ─── LOGIN PAGE ──────────────────────────────────────────
-
 const LoginPage = ({ onLogin }) => {
   const [isSignup, setIsSignup] = useState(false)
   const [form, setForm] = useState({ email:"", password:"", name:"", company:"", city:"", phone:"" })
@@ -762,7 +941,6 @@ const LoginPage = ({ onLogin }) => {
           <h1 style={{ fontSize:28, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></h1>
           <p style={{ color:C.textMuted, fontSize:14, marginTop:6 }}>Smart subscription renewal automation</p>
         </div>
-
         <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:20, padding:32 }}>
           <div style={{ display:"flex", background:C.bg, borderRadius:12, padding:4, marginBottom:24 }}>
             {["Login","Sign Up"].map((t,i) => (
@@ -774,7 +952,6 @@ const LoginPage = ({ onLogin }) => {
               }}>{t}</button>
             ))}
           </div>
-
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
             {isSignup && <Input label="Full Name" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} placeholder="Your name"/>}
             {isSignup && <Input label="Company / ISP Name" value={form.company} onChange={v=>setForm(f=>({...f,company:v}))} placeholder="FastNet WiFi"/>}
@@ -787,7 +964,6 @@ const LoginPage = ({ onLogin }) => {
               {isSignup ? "Start Free Trial →" : "Login →"}
             </Button>
           </div>
-
           {isSignup && <p style={{ textAlign:"center", fontSize:12, color:C.textMuted, marginTop:16 }}>✨ 3-day free trial · No credit card required</p>}
         </div>
       </div>
@@ -811,7 +987,6 @@ export default function ProviderDashboard() {
     setTimeout(() => setToast(null), 3500)
   }, [])
 
-  // Check session on mount
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
@@ -825,7 +1000,6 @@ export default function ProviderDashboard() {
     })
   }, [])
 
-  // Load data when provider is set
   useEffect(() => {
     if (!provider) return
     fetchCustomers()
@@ -839,7 +1013,7 @@ export default function ProviderDashboard() {
   }
 
   const fetchPackages = async () => {
-    const { data } = await supabase.from('packages').select('*').eq('provider_id', provider.id).eq('is_active', true)
+    const { data } = await supabase.from('packages').select('*').eq('provider_id', provider.id).eq('is_active', true).order('price', { ascending: true })
     if (data) setPackages(data)
   }
 
@@ -848,10 +1022,7 @@ export default function ProviderDashboard() {
     if (data) setLogs(data)
   }
 
-  const handleLogin = (user, prov) => {
-    setUser(user)
-    setProvider(prov)
-  }
+  const handleLogin = (user, prov) => { setUser(user); setProvider(prov) }
 
   const handleLogout = async () => {
     await signOut()
@@ -877,8 +1048,9 @@ export default function ProviderDashboard() {
       <div style={{ display:"flex", minHeight:"100vh" }}>
         <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout}/>
         <main style={{ flex:1, padding:32, overflowY:"auto" }}>
-          {active === "dashboard" && <DashboardPage customers={customers} logs={logs}/>}
+          {active === "dashboard" && <DashboardPage customers={customers} logs={logs} provider={provider}/>}
           {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
+          {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
           {active === "notifications" && <NotificationsPage logs={logs} customers={customers} provider={provider} showToast={showToast} refreshLogs={fetchLogs}/>}
           {active === "settings" && <SettingsPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
         </main>

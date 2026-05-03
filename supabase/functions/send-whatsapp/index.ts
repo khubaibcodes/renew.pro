@@ -1,3 +1,7 @@
+// Supabase Edge Function: send-whatsapp
+// Proxies WhatsApp messages via WaSenderAPI (avoids CORS from browser)
+// Deploy: supabase functions deploy send-whatsapp
+
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 
 const corsHeaders = {
@@ -13,46 +17,37 @@ serve(async (req) => {
   try {
     const { phone, message } = await req.json()
 
-    const PHONE_NUMBER_ID = Deno.env.get('META_PHONE_NUMBER_ID')
-    const ACCESS_TOKEN = Deno.env.get('META_ACCESS_TOKEN')
+    const WASENDER_TOKEN = Deno.env.get('WASENDER_API_TOKEN')
+    if (!WASENDER_TOKEN) throw new Error('WASENDER_API_TOKEN not configured in Edge Function secrets')
 
-    if (!PHONE_NUMBER_ID || !ACCESS_TOKEN) {
-      throw new Error('Meta credentials not configured in Edge Function secrets')
-    }
-
-    // Normalize Pakistan phone number
+    // Normalize Pakistan phone number → 92xxxxxxxxxx
     let normalized = phone.replace(/\D/g, '')
     if (normalized.startsWith('0')) normalized = '92' + normalized.slice(1)
     if (!normalized.startsWith('92')) normalized = '92' + normalized
 
-    const res = await fetch(
-      `https://graph.facebook.com/v19.0/${PHONE_NUMBER_ID}/messages`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${ACCESS_TOKEN}`,
-        },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to: normalized,
-          type: 'text',
-          text: { body: message },
-        }),
-      }
-    )
+    const res = await fetch('https://wasenderapi.com/api/send-message', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${WASENDER_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        jid: `${normalized}@s.whatsapp.net`,
+        message,
+      }),
+    })
 
     const data = await res.json()
-    console.log('Meta API response:', JSON.stringify(data))
+    console.log('WaSender API response:', JSON.stringify(data))
 
     if (!res.ok || data.error) {
-      throw new Error(JSON.stringify(data.error) || 'Meta API error')
+      throw new Error(data.error || data.message || 'WaSender API error')
     }
 
     return new Response(JSON.stringify(data), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
-  } catch (err) {
+  } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
