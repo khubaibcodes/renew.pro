@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback } from "react"
 
 const useIsMobile = () => {
-  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 768px)").matches)
+  const [mobile, setMobile] = useState(false)
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 768px)")
-    const h = (e) => setMobile(e.matches)
-    mq.addEventListener("change", h)
-    return () => mq.removeEventListener("change", h)
+    const check = () => setMobile(window.innerWidth < 900)
+    check()
+    window.addEventListener("resize", check)
+    return () => window.removeEventListener("resize", check)
   }, [])
   return mobile
 }
