@@ -52,25 +52,21 @@ const globalCSS = `
   input,select,textarea{font-family:${font}}
   @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
   .fu{animation:fadeUp .45s ease forwards;opacity:0}
-  .a-drawer{position:fixed;top:0;left:0;bottom:0;width:240px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:20px 14px;transition:transform .25s ease;transform:translateX(-100%)}
+  .a-drawer{position:fixed;top:0;left:0;bottom:0;width:260px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:20px 14px;transition:transform .3s ease;transform:translateX(-260px)}
   .a-drawer.open{transform:translateX(0)}
-  .a-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:400}
+  .a-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:499}
   .a-overlay.open{display:block}
-  .a-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:52px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .a-content{margin-left:0;padding:66px 16px 16px;min-width:0;min-height:100vh}
-  .a-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
-  .a-two-col{display:grid;grid-template-columns:1fr;gap:16px}
+  .a-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:54px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
+  .a-content{margin-left:0!important;padding:68px 14px 14px;min-width:0;min-height:100vh;width:100%}
+  .a-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
+  .a-two-col{display:grid;grid-template-columns:1fr;gap:14px}
   table{width:100%;border-collapse:collapse}
-  @media(min-width:851px){
-    .a-drawer{transform:translateX(0)}
-    .a-topbar{display:none}
-    .a-content{margin-left:240px;padding:32px}
+  @media(min-width:1100px){
+    .a-drawer{transform:translateX(0)!important}
+    .a-topbar{display:none!important}
+    .a-content{margin-left:260px!important;padding:32px!important;width:auto}
     .a-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
     .a-two-col{grid-template-columns:1.4fr 1fr;gap:18px}
-  }
-  @media(max-width:480px){
-    .a-grid{grid-template-columns:1fr 1fr;gap:8px}
-    .a-content{padding:62px 10px 10px}
   }
 `
 
