@@ -52,6 +52,20 @@ const globalCSS = `
   input,select,textarea{font-family:${font}}
   @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
   .fu{animation:fadeUp .45s ease forwards;opacity:0}
+  @media(max-width:768px){
+    .admin-layout{flex-direction:column!important}
+    .admin-sidebar{width:100%!important;min-height:auto!important;flex-direction:row!important;padding:8px 6px!important;border-right:none!important;border-bottom:1px solid ${C.border}!important;position:sticky!important;top:0!important;z-index:100!important;overflow-x:auto;align-items:center}
+    .admin-sidebar-logo{display:none!important}
+    .admin-sidebar-divider{display:none!important}
+    .admin-sidebar-nav{flex-direction:row!important;gap:2px!important;flex:1;overflow-x:auto}
+    .admin-sidebar-label{display:none!important}
+    .admin-sidebar-logout{border-top:none!important;padding-top:0!important}
+    .admin-main{padding:14px!important}
+    .admin-two-col{grid-template-columns:1fr!important}
+  }
+  @media(max-width:480px){
+    .admin-main{padding:10px!important}
+  }
 `
 
 // ─── Components ──────────────────────────────────────────
@@ -135,7 +149,7 @@ const OverviewPage = ({ providers, msgLogs }) => {
         <Stat title="Messages Today" value={msgToday.toLocaleString()} sub="WhatsApp notifications" icon="send" color={C.cyan}/>
         <Stat title="Churned/Expired" value={expired} sub="Need follow-up" icon="alert" color={C.danger}/>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"1.4fr 1fr", gap:18 }}>
+      <div className="admin-two-col" style={{ display:"grid", gridTemplateColumns:"1.4fr 1fr", gap:18 }}>
         <div className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:22 }}>
           <h3 style={{ fontSize:15, fontWeight:700, marginBottom:20 }}>Revenue by Provider</h3>
           <RevenueChart providers={providers}/>
@@ -521,8 +535,8 @@ const Sidebar = ({ active, setActive, onLogout, pendingCount }) => {
     { id:"messages", icon:"send", label:"Message Logs" },
   ]
   return (
-    <div style={{ width:230, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"20px 14px", display:"flex", flexDirection:"column" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
+    <div className="admin-sidebar" style={{ width:230, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"20px 14px", display:"flex", flexDirection:"column" }}>
+      <div className="admin-sidebar-logo" style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
         <div style={{ width:34, height:34, borderRadius:9, background:`linear-gradient(135deg,${C.accent},${C.cyan||C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <Icon d={I.shield} size={17} color="#fff"/>
         </div>
@@ -531,16 +545,16 @@ const Sidebar = ({ active, setActive, onLogout, pendingCount }) => {
           <p style={{ fontSize:10, color:C.danger, fontWeight:700, letterSpacing:.5 }}>SUPER ADMIN</p>
         </div>
       </div>
-      <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
-      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
+      <div className="admin-sidebar-divider" style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
+      <div className="admin-sidebar-nav" style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
         {items.map(it => (
           <button key={it.id} onClick={()=>setActive(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
-            <Icon d={I[it.icon]} size={17}/> {it.label}
+            <Icon d={I[it.icon]} size={17}/> <span className="admin-sidebar-label">{it.label}</span>
             {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10 }}>{it.badge}</span>}
           </button>
         ))}
       </div>
-      <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
+      <div className="admin-sidebar-logout" style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
         <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 12px", borderRadius:9, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font }}>
           <Icon d={I.logout} size={16}/> Logout
         </button>
@@ -678,9 +692,9 @@ export default function AdminPanel() {
   return (
     <>
       <style>{globalCSS}</style>
-      <div style={{ display:"flex", minHeight:"100vh" }}>
+      <div className="admin-layout" style={{ display:"flex", minHeight:"100vh" }}>
         <Sidebar active={active} setActive={setActive} onLogout={handleLogout} pendingCount={pendingPayments}/>
-        <main style={{ flex:1, padding:32, overflowY:"auto" }}>
+        <main className="admin-main" style={{ flex:1, padding:32, overflowY:"auto" }}>
           {active==="overview" && <OverviewPage providers={providers} msgLogs={msgLogs}/>}
           {active==="providers" && <ProvidersPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
           {active==="payments" && <PaymentsPage providers={providers} setProviders={setProviders} showToast={showToast}/>}

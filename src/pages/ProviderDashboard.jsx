@@ -66,6 +66,21 @@ const globalStyles = `
   input, select, textarea { font-family:${font}; }
   @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
   .fade-in { animation: fadeIn 0.4s ease forwards; }
+  @media(max-width:768px){
+    .prov-layout{flex-direction:column!important}
+    .prov-sidebar{width:100%!important;min-height:auto!important;flex-direction:row!important;padding:8px 6px!important;border-right:none!important;border-bottom:1px solid ${C.border}!important;position:sticky!important;top:0!important;z-index:100!important;overflow-x:auto;align-items:center}
+    .prov-sidebar-logo{display:none!important}
+    .prov-sidebar-nav{flex-direction:row!important;gap:2px!important;flex:1;overflow-x:auto}
+    .prov-sidebar-label{display:none!important}
+    .prov-sidebar-footer{border-top:none!important;padding-top:0!important;flex-direction:row!important;gap:4px}
+    .prov-sidebar-info{display:none!important}
+    .prov-main{padding:14px!important}
+    .two-col-grid{grid-template-columns:1fr!important}
+    .stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important}
+  }
+  @media(max-width:480px){
+    .prov-main{padding:10px!important}
+  }
 `
 
 // ─── Reusable Components ─────────────────────────────────
@@ -208,7 +223,7 @@ const DashboardPage = ({ customers, logs, provider }) => {
         <StatCard title="Suspended" value={suspended} subtitle="Payment overdue" icon="x" color={C.danger}/>
         <StatCard title="Monthly Revenue" value={`₨${revenue.toLocaleString()}`} subtitle="Active packages" icon="zap" color={C.blue}/>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+      <div className="two-col-grid" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
         <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
           <h3 style={{ fontSize:16, fontWeight:700, marginBottom:16, display:"flex", alignItems:"center", gap:8 }}>
             <Icon d={Icons.alert} size={18} color={C.warn}/> Expiring Soon
@@ -1168,8 +1183,8 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
     { id:"settings", icon:"settings", label:"Settings" },
   ]
   return (
-    <div style={{ width:240, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"24px 16px", display:"flex", flexDirection:"column" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
+    <div className="prov-sidebar" style={{ width:240, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"24px 16px", display:"flex", flexDirection:"column" }}>
+      <div className="prov-sidebar-logo" style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
         <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <Icon d={Icons.wifi} size={18} color="#fff"/>
         </div>
@@ -1178,7 +1193,7 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
           <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
         </div>
       </div>
-      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
+      <div className="prov-sidebar-nav" style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
         {items.map(item => (
           <button key={item.id} onClick={() => setActive(item.id)} style={{
             display:"flex", alignItems:"center", gap:12, padding:"11px 14px",
@@ -1187,19 +1202,19 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
             background: active === item.id ? C.accentDim : "transparent",
             color: active === item.id ? C.accent : C.textDim,
           }}>
-            <Icon d={Icons[item.icon]} size={18}/>{item.label}
+            <Icon d={Icons[item.icon]} size={18}/><span className="prov-sidebar-label">{item.label}</span>
           </button>
         ))}
       </div>
-      <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
+      <div className="prov-sidebar-footer" style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
         {provider && (
-          <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
+          <div className="prov-sidebar-info" style={{ padding:"8px 8px 12px", marginBottom:8 }}>
             <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
             <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
           </div>
         )}
         <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
-          <Icon d={Icons.logout} size={18}/>Logout
+          <Icon d={Icons.logout} size={18}/><span className="prov-sidebar-label">Logout</span>
         </button>
       </div>
     </div>
@@ -1348,9 +1363,9 @@ export default function ProviderDashboard() {
   return (
     <>
       <style>{globalStyles}</style>
-      <div style={{ display:"flex", minHeight:"100vh" }}>
+      <div className="prov-layout" style={{ display:"flex", minHeight:"100vh" }}>
         <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout}/>
-        <main style={{ flex:1, padding:32, overflowY:"auto" }}>
+        <main className="prov-main" style={{ flex:1, padding:32, overflowY:"auto" }}>
           {active === "dashboard" && <DashboardPage customers={customers} logs={logs} provider={provider}/>}
           {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
           {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
