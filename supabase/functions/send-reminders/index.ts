@@ -18,15 +18,15 @@ async function sendWhatsApp(phone: string, message: string) {
   if (normalized.startsWith("0")) normalized = "92" + normalized.slice(1)
   if (!normalized.startsWith("92")) normalized = "92" + normalized
 
-  const res = await fetch("https://wasenderapi.com/api/send-message", {
+  const res = await fetch("https://www.wasenderapi.com/api/send-message", {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${WASENDER_TOKEN}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      jid: `${normalized}@s.whatsapp.net`,
-      message,
+      to: `+${normalized}`,
+      text: message,
     }),
   })
 

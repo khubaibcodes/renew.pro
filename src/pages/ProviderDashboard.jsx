@@ -47,12 +47,12 @@ const Icons = {
 
 // ─── Colors ──────────────────────────────────────────────
 const C = {
-  bg: "#0B0F1A", card: "#111827", cardHover: "#1a2235", border: "#1E293B",
-  accent: "#06D6A0", accentDim: "rgba(6,214,160,0.12)", danger: "#EF4444",
-  dangerDim: "rgba(239,68,68,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
-  blue: "#3B82F6", blueDim: "rgba(59,130,246,0.12)", text: "#F1F5F9",
-  textDim: "#94A3B8", textMuted: "#64748B", purple: "#8B5CF6",
-  purpleDim: "rgba(139,92,246,0.12)",
+  bg: "#0F1117", card: "#181D2A", cardHover: "#1E2436", border: "#252D40",
+  accent: "#3B82F6", accentDim: "rgba(59,130,246,0.12)", danger: "#F43F5E",
+  dangerDim: "rgba(244,63,94,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
+  blue: "#6366F1", blueDim: "rgba(99,102,241,0.12)", text: "#F1F5F9",
+  textDim: "#94A3B8", textMuted: "#64748B", purple: "#3B82F6",
+  purpleDim: "rgba(59,130,246,0.12)",
 }
 const font = "'Outfit', sans-serif"
 const fontMono = "'JetBrains Mono', monospace"
@@ -267,12 +267,14 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
   const [loading, setLoading] = useState(false)
   const [sendingId, setSendingId] = useState(null)
   const [extendingId, setExtendingId] = useState(null)
-  const [form, setForm] = useState({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"" })
+  const [selected, setSelected] = useState(new Set())
+  const [bulkLoading, setBulkLoading] = useState(false)
+  const [form, setForm] = useState({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"", notes:"" })
   const fileRef = useRef()
 
   const openEdit = (c) => {
     setEditCustomer(c)
-    setEditForm({ name: c.name, phone: c.phone, package_name: c.package_name, package_price: c.package_price, expiry_date: c.expiry_date })
+    setEditForm({ name: c.name, phone: c.phone, package_name: c.package_name, package_price: c.package_price, expiry_date: c.expiry_date, notes: c.notes || "" })
   }
 
   const handleEdit = async () => {
@@ -282,7 +284,7 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     setLoading(true)
     try {
       const { data, error } = await supabase.from('customers')
-        .update({ name: editForm.name, phone: editForm.phone, package_name: editForm.package_name, package_price: Number(editForm.package_price), expiry_date: editForm.expiry_date })
+        .update({ name: editForm.name, phone: editForm.phone, package_name: editForm.package_name, package_price: Number(editForm.package_price), expiry_date: editForm.expiry_date, notes: editForm.notes || null })
         .eq('id', editCustomer.id).select().single()
       if (error) throw error
       setCustomers(prev => prev.map(c => c.id === editCustomer.id ? data : c))
@@ -301,11 +303,11 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     try {
       const newExpiry = addDays(customer.expiry_date, 30)
       const { data, error } = await supabase.from('customers')
-        .update({ expiry_date: newExpiry, status: "active" })
+        .update({ expiry_date: newExpiry, status: "active", payment_status: "paid" })
         .eq('id', customer.id).select().single()
       if (error) throw error
       setCustomers(prev => prev.map(c => c.id === customer.id ? data : c))
-      showToast(`${customer.name} — 30 din extend ho gaye`)
+      showToast(`${customer.name} — 30 din extend, paid mark ho gaya`)
     } catch (err) {
       showToast(err.message, "error")
     } finally {
@@ -313,10 +315,90 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     }
   }
 
+  // Mark paid/unpaid
+  const handleTogglePayment = async (customer) => {
+    const newStatus = customer.payment_status === "paid" ? "unpaid" : "paid"
+    const { error } = await supabase.from('customers').update({ payment_status: newStatus }).eq('id', customer.id)
+    if (error) { showToast(error.message, "error"); return }
+    setCustomers(prev => prev.map(c => c.id === customer.id ? { ...c, payment_status: newStatus } : c))
+    showToast(`${customer.name} — ${newStatus === "paid" ? "✅ Paid" : "❌ Unpaid"} mark ho gaya`)
+  }
+
+  // Bulk actions
+  const toggleSelect = (id) => setSelected(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
+  const toggleSelectAll = () => {
+    if (selected.size === filtered.length) setSelected(new Set())
+    else setSelected(new Set(filtered.map(c => c.id)))
+  }
+
+  const handleBulkSuspend = async () => {
+    if (!selected.size) return
+    setBulkLoading(true)
+    for (const id of selected) {
+      await supabase.from('customers').update({ status: "suspended" }).eq('id', id)
+    }
+    setCustomers(prev => prev.map(c => selected.has(c.id) ? { ...c, status: "suspended" } : c))
+    showToast(`${selected.size} customers suspended`)
+    setSelected(new Set())
+    setBulkLoading(false)
+  }
+
+  const handleBulkActivate = async () => {
+    if (!selected.size) return
+    setBulkLoading(true)
+    for (const id of selected) {
+      await supabase.from('customers').update({ status: "active" }).eq('id', id)
+    }
+    setCustomers(prev => prev.map(c => selected.has(c.id) ? { ...c, status: "active" } : c))
+    showToast(`${selected.size} customers activated`)
+    setSelected(new Set())
+    setBulkLoading(false)
+  }
+
+  const handleBulkMarkPaid = async () => {
+    if (!selected.size) return
+    setBulkLoading(true)
+    for (const id of selected) {
+      await supabase.from('customers').update({ payment_status: "paid" }).eq('id', id)
+    }
+    setCustomers(prev => prev.map(c => selected.has(c.id) ? { ...c, payment_status: "paid" } : c))
+    showToast(`${selected.size} customers paid mark ho gaye`)
+    setSelected(new Set())
+    setBulkLoading(false)
+  }
+
+  const handleBulkDelete = async () => {
+    if (!selected.size) return
+    if (!confirm(`${selected.size} customers delete karen? Yeh wapas nahi aayenge.`)) return
+    setBulkLoading(true)
+    for (const id of selected) {
+      await supabase.from('customers').delete().eq('id', id)
+    }
+    setCustomers(prev => prev.filter(c => !selected.has(c.id)))
+    showToast(`${selected.size} customers deleted`)
+    setSelected(new Set())
+    setBulkLoading(false)
+  }
+
+  // CSV Export
+  const handleExport = () => {
+    const header = "Name,Phone,Package,Price,Expiry,Status,Payment\n"
+    const rows = customers.map(c =>
+      `"${c.name}","${c.phone}","${c.package_name}",${c.package_price},${c.expiry_date},${c.status},${c.payment_status || "unpaid"}`
+    ).join("\n")
+    const blob = new Blob([header + rows], { type: "text/csv" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a"); a.href = url
+    a.download = `customers-${new Date().toISOString().split("T")[0]}.csv`
+    a.click(); URL.revokeObjectURL(url)
+    showToast("CSV export ho gaya")
+  }
+
   const filtered = customers.filter(c => {
     if (filter === "active" && c.status !== "active") return false
     if (filter === "suspended" && c.status !== "suspended") return false
     if (filter === "expiring") { const d = daysUntil(c.expiry_date); if (!(d >= 0 && d <= 7 && c.status==="active")) return false }
+    if (filter === "unpaid" && c.payment_status !== "unpaid") return false
     if (search && !c.name.toLowerCase().includes(search.toLowerCase()) && !c.phone.includes(search)) return false
     return true
   })
@@ -326,20 +408,27 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     setForm(f => ({ ...f, package_name: pkgName, package_price: pkg ? pkg.price : f.package_price }))
   }
 
+  const planLimits = { trial:10, starter:50, basic:100, growth:200, standard:300, business:400, pro:500, advanced:600, premium:700, elite:800, ultra:900, enterprise:1000 }
+
   const handleAdd = async () => {
     if (!form.name || !form.phone || !form.expiry_date) {
       showToast("Please fill all required fields", "error"); return
+    }
+    const limit = planLimits[provider.plan] || 10
+    if (customers.length >= limit) {
+      showToast(`Aapke ${provider.plan} plan mein sirf ${limit} customers allowed hain. Upgrade karein!`, "error"); return
     }
     setLoading(true)
     try {
       const { data, error } = await supabase.from('customers').insert({
         provider_id: provider.id, name: form.name, phone: form.phone,
         package_name: form.package_name, package_price: Number(form.package_price),
-        expiry_date: form.expiry_date, status: 'active',
+        expiry_date: form.expiry_date, status: 'active', payment_status: 'unpaid',
+        notes: form.notes || null,
       }).select().single()
       if (error) throw error
       setCustomers(prev => [data, ...prev])
-      setForm({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"" })
+      setForm({ name:"", phone:"", package_name:"20 Mbps", package_price:1500, expiry_date:"", notes:"" })
       setShowAdd(false)
       showToast("Customer added successfully")
     } catch (err) {
@@ -399,8 +488,13 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
     if (!file) return
     const text = await file.text()
     const lines = text.trim().split("\n").slice(1) // skip header
+    const limit = planLimits[provider.plan] || 10
     let added = 0, failed = 0
     for (const line of lines) {
+      if (customers.length + added >= limit) {
+        showToast(`Plan limit (${limit}) reach ho gayi. Baqi customers import nahi ho sakte. Upgrade karein!`, "error")
+        break
+      }
       const [name, phone, package_name, package_price, expiry_date] = line.split(",").map(s => s.trim().replace(/"/g,""))
       if (!name || !phone || !expiry_date) { failed++; continue }
       try {
@@ -423,20 +517,21 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
         <div>
           <h2 style={{ fontSize:26, fontWeight:800 }}>Customers</h2>
-          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>{customers.length} total customers</p>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>{customers.length} / {planLimits[provider.plan] || 10} customers ({provider.plan} plan)</p>
         </div>
-        <div style={{ display:"flex", gap:10 }}>
+        <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
+          <Button onClick={handleExport} variant="ghost" icon="upload" small>Export CSV</Button>
           <Button onClick={() => setShowImport(true)} variant="ghost" icon="upload" small>Import CSV</Button>
           <Button onClick={() => setShowAdd(true)} icon="plus">Add Customer</Button>
         </div>
       </div>
 
-      <div style={{ display:"flex", gap:10, marginBottom:16, flexWrap:"wrap" }}>
+      <div style={{ display:"flex", gap:10, marginBottom:12, flexWrap:"wrap" }}>
         <div style={{ flex:1, minWidth:200 }}>
           <Input value={search} onChange={setSearch} placeholder="Search name or phone..." icon="search"/>
         </div>
-        <div style={{ display:"flex", gap:6 }}>
-          {[{v:"all",l:"All"},{v:"active",l:"Active"},{v:"suspended",l:"Suspended"},{v:"expiring",l:"Expiring"}].map(f => (
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+          {[{v:"all",l:"All"},{v:"active",l:"Active"},{v:"suspended",l:"Suspended"},{v:"expiring",l:"Expiring"},{v:"unpaid",l:"Unpaid"}].map(f => (
             <button key={f.v} onClick={() => setFilter(f.v)} style={{
               padding:"8px 16px", borderRadius:10, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:font,
               border:`1.5px solid ${filter===f.v ? C.accent : C.border}`,
@@ -447,26 +542,48 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
         </div>
       </div>
 
+      {selected.size > 0 && (
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"12px 16px", background:C.accentDim, border:`1px solid ${C.accent}30`, borderRadius:12, marginBottom:12, flexWrap:"wrap" }}>
+          <p style={{ fontSize:13, fontWeight:600, color:C.accent }}>{selected.size} selected</p>
+          <Button onClick={handleBulkMarkPaid} variant="outline" small loading={bulkLoading}>✅ Mark Paid</Button>
+          <Button onClick={handleBulkActivate} variant="outline" small loading={bulkLoading}>Activate</Button>
+          <Button onClick={handleBulkSuspend} variant="warn" small loading={bulkLoading}>Suspend</Button>
+          <Button onClick={handleBulkDelete} variant="danger" small loading={bulkLoading}>Delete</Button>
+          <button onClick={() => setSelected(new Set())} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer", marginLeft:"auto" }}>✕ Clear</button>
+        </div>
+      )}
+
       <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
         <div style={{ overflowX:"auto" }}>
         <table style={{ width:"100%", borderCollapse:"collapse" }}>
           <thead>
             <tr style={{ borderBottom:`1px solid ${C.border}` }}>
-              {["Customer","Phone","Package","Expiry","Status","Actions"].map(h => (
+              <th style={{ padding:"12px 16px" }}>
+                <input type="checkbox" checked={selected.size === filtered.length && filtered.length > 0} onChange={toggleSelectAll} style={{ cursor:"pointer", width:15, height:15 }}/>
+              </th>
+              {["Customer","Phone","Package","Expiry","Status","Payment","Actions"].map(h => (
                 <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:0.5, whiteSpace:"nowrap" }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={6} style={{ padding:40, textAlign:"center", color:C.textMuted }}>No customers found</td></tr>
+              <tr><td colSpan={8} style={{ padding:40, textAlign:"center", color:C.textMuted }}>No customers found</td></tr>
             ) : filtered.map(c => {
               const d = daysUntil(c.expiry_date)
               return (
-                <tr key={c.id} style={{ borderBottom:`1px solid ${C.border}` }}
-                  onMouseEnter={e => e.currentTarget.style.background = C.cardHover}
-                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-                  <td style={{ padding:"12px 16px", fontSize:14, fontWeight:600, whiteSpace:"nowrap" }}>{c.name}</td>
+                <tr key={c.id} style={{ borderBottom:`1px solid ${C.border}`, background: selected.has(c.id) ? C.accentDim : "transparent" }}
+                  onMouseEnter={e => { if(!selected.has(c.id)) e.currentTarget.style.background = C.cardHover }}
+                  onMouseLeave={e => { if(!selected.has(c.id)) e.currentTarget.style.background = "transparent" }}>
+                  <td style={{ padding:"12px 16px" }}>
+                    <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggleSelect(c.id)} style={{ cursor:"pointer", width:15, height:15 }}/>
+                  </td>
+                  <td style={{ padding:"12px 16px" }}>
+                    <div>
+                      <p style={{ fontSize:14, fontWeight:600, whiteSpace:"nowrap" }}>{c.name}</p>
+                      {c.notes && <p style={{ fontSize:11, color:C.textMuted, marginTop:2 }}>📝 {c.notes}</p>}
+                    </div>
+                  </td>
                   <td style={{ padding:"12px 16px", fontSize:13, color:C.textDim, fontFamily:fontMono, whiteSpace:"nowrap" }}>{c.phone}</td>
                   <td style={{ padding:"12px 16px" }}>
                     <div>
@@ -484,6 +601,15 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
                   </td>
                   <td style={{ padding:"12px 16px" }}>
                     <Badge color={c.status==="active" ? C.accent : C.danger}>{c.status}</Badge>
+                  </td>
+                  <td style={{ padding:"12px 16px" }}>
+                    <button onClick={() => handleTogglePayment(c)}
+                      style={{ padding:"4px 10px", borderRadius:8, fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:font,
+                        border:`1.5px solid ${c.payment_status==="paid" ? C.accent : C.danger}`,
+                        background: c.payment_status==="paid" ? C.accentDim : C.dangerDim,
+                        color: c.payment_status==="paid" ? C.accent : C.danger }}>
+                      {c.payment_status === "paid" ? "✅ Paid" : "❌ Unpaid"}
+                    </button>
                   </td>
                   <td style={{ padding:"12px 16px" }}>
                     <div style={{ display:"flex", gap:5, flexWrap:"nowrap" }}>
@@ -539,6 +665,13 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
             />
             <Input label="Price (₨)" value={String(form.package_price)} onChange={v => setForm(f=>({...f,package_price:Number(v)}))} type="number" placeholder="1500"/>
             <Input label="Expiry Date *" value={form.expiry_date} onChange={v => setForm(f=>({...f,expiry_date:v}))} type="date"/>
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>Notes (optional)</label>
+              <textarea value={form.notes} onChange={e => setForm(f=>({...f,notes:e.target.value}))} placeholder="Ghar ka address, koi khas baat..."
+                style={{ width:"100%", padding:"10px 14px", background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:10, color:C.text, fontSize:14, outline:"none", resize:"vertical", minHeight:70, fontFamily:font }}
+                onFocus={e => e.target.style.borderColor = C.accent}
+                onBlur={e => e.target.style.borderColor = C.border}/>
+            </div>
             <div style={{ display:"flex", gap:10, marginTop:8 }}>
               <Button full onClick={handleAdd} loading={loading}>Add Customer</Button>
               <Button full variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button>
@@ -562,6 +695,13 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
             />
             <Input label="Price (₨)" value={String(editForm.package_price)} onChange={v => setEditForm(f=>({...f,package_price:Number(v)}))} type="number" placeholder="1500"/>
             <Input label="Expiry Date *" value={editForm.expiry_date} onChange={v => setEditForm(f=>({...f,expiry_date:v}))} type="date"/>
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>Notes (optional)</label>
+              <textarea value={editForm.notes} onChange={e => setEditForm(f=>({...f,notes:e.target.value}))} placeholder="Ghar ka address, koi khas baat..."
+                style={{ width:"100%", padding:"10px 14px", background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:10, color:C.text, fontSize:14, outline:"none", resize:"vertical", minHeight:70, fontFamily:font }}
+                onFocus={e => e.target.style.borderColor = C.accent}
+                onBlur={e => e.target.style.borderColor = C.border}/>
+            </div>
             <div style={{ display:"flex", gap:10, marginTop:8 }}>
               <Button full onClick={handleEdit} loading={loading}>Save Changes</Button>
               <Button full variant="ghost" onClick={() => setEditCustomer(null)}>Cancel</Button>
@@ -793,6 +933,168 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
 }
 
 // ─── SETTINGS PAGE ───────────────────────────────────────
+// ─── BILLING PAGE ────────────────────────────────────────
+const BillingPage = ({ provider, setProvider, showToast }) => {
+  const [form, setForm] = useState({ plan: "basic", transaction_id: "", notes: "" })
+  const [loading, setLoading] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [history, setHistory] = useState([])
+
+  const plans = [
+    { id:"starter",    name:"Starter",    price:2000, limit:50,   features:["50 customers", "Unlimited WhatsApp msgs", "Auto reminders", "Package manager"] },
+    { id:"basic",      name:"Basic",      price:2300, limit:100,  features:["100 customers", "Unlimited WhatsApp msgs", "All Starter features", "CSV import/export"] },
+    { id:"growth",     name:"Growth",     price:2600, limit:200,  features:["200 customers", "Unlimited WhatsApp msgs", "All Basic features", "Bulk actions"] },
+    { id:"standard",   name:"Standard",   price:2900, limit:300,  features:["300 customers", "Unlimited WhatsApp msgs", "All Growth features", "Priority support"] },
+    { id:"business",   name:"Business",   price:3200, limit:400,  features:["400 customers", "Unlimited WhatsApp msgs", "All Standard features"] },
+    { id:"pro",        name:"Pro",        price:3500, limit:500,  features:["500 customers", "Unlimited WhatsApp msgs", "All Business features"] },
+    { id:"advanced",   name:"Advanced",   price:3800, limit:600,  features:["600 customers", "Unlimited WhatsApp msgs", "All Pro features"] },
+    { id:"premium",    name:"Premium",    price:4100, limit:700,  features:["700 customers", "Unlimited WhatsApp msgs", "All Advanced features"] },
+    { id:"elite",      name:"Elite",      price:4400, limit:800,  features:["800 customers", "Unlimited WhatsApp msgs", "All Premium features"] },
+    { id:"ultra",      name:"Ultra",      price:4700, limit:900,  features:["900 customers", "Unlimited WhatsApp msgs", "All Elite features"] },
+    { id:"enterprise", name:"Enterprise", price:5000, limit:1000, features:["1000 customers", "Unlimited WhatsApp msgs", "Dedicated support", "Custom branding"] },
+  ]
+
+  useEffect(() => {
+    supabase.from('payment_requests')
+      .select('*')
+      .eq('provider_id', provider.id)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => { if (data) setHistory(data) })
+  }, [])
+
+  const handleSubmit = async () => {
+    if (!form.transaction_id.trim()) { showToast("Transaction ID zaroor bharen", "error"); return }
+    setLoading(true)
+    try {
+      const plan = plans.find(p => p.id === form.plan)
+      const { error } = await supabase.from('payment_requests').insert({
+        provider_id: provider.id,
+        plan: form.plan,
+        amount: plan.price,
+        transaction_id: form.transaction_id.trim(),
+        notes: form.notes || null,
+        status: 'pending',
+      })
+      if (error) throw error
+      setSubmitted(true)
+      setHistory(prev => [{ plan: form.plan, amount: plan.price, transaction_id: form.transaction_id, status: 'pending', created_at: new Date().toISOString() }, ...prev])
+      showToast("Payment request submit ho gaya! Admin verify karega.")
+    } catch (err) { showToast(err.message, "error") }
+    finally { setLoading(false) }
+  }
+
+  const statusColor = s => s==="approved" ? C.accent : s==="rejected" ? C.danger : C.warn
+
+  return (
+    <div>
+      <div style={{ marginBottom:32 }}>
+        <h2 style={{ fontSize:26, fontWeight:800 }}>Billing & Plans</h2>
+        <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Apna plan upgrade karein</p>
+      </div>
+
+      <div style={{ background:C.card, border:`1px solid ${C.accent}30`, borderRadius:16, padding:20, marginBottom:28, display:"flex", alignItems:"center", gap:14 }}>
+        <div style={{ width:44, height:44, borderRadius:12, background:C.accentDim, display:"flex", alignItems:"center", justifyContent:"center" }}>
+          <Icon d={Icons.zap} size={22} color={C.accent}/>
+        </div>
+        <div>
+          <p style={{ fontSize:13, color:C.textMuted }}>Current Plan</p>
+          <p style={{ fontSize:20, fontWeight:800, color:C.accent, textTransform:"uppercase" }}>{provider.plan}</p>
+        </div>
+        <div style={{ marginLeft:"auto", textAlign:"right" }}>
+          <p style={{ fontSize:13, color:C.textMuted }}>Status</p>
+          <p style={{ fontSize:15, fontWeight:700, color: provider.status==="active" ? C.accent : C.warn, textTransform:"uppercase" }}>{provider.status}</p>
+        </div>
+      </div>
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px,1fr))", gap:16, marginBottom:32 }}>
+        {plans.map(plan => (
+          <div key={plan.id} onClick={() => setForm(f=>({...f, plan:plan.id}))}
+            style={{ background: form.plan===plan.id ? C.accentDim : C.card, border:`2px solid ${form.plan===plan.id ? C.accent : C.border}`, borderRadius:16, padding:20, cursor:"pointer", transition:"all 0.2s" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
+              <p style={{ fontSize:16, fontWeight:800 }}>{plan.name}</p>
+              {form.plan===plan.id && <span style={{ fontSize:11, fontWeight:700, color:C.accent }}>✓ Selected</span>}
+            </div>
+            <p style={{ fontSize:28, fontWeight:900, color:C.accent, fontFamily:fontMono, marginBottom:4 }}>₨{plan.price}</p>
+            <p style={{ fontSize:12, color:C.textMuted, marginBottom:14 }}>per month</p>
+            {plan.features.map(f => (
+              <p key={f} style={{ fontSize:12, color:C.textDim, marginBottom:5, display:"flex", alignItems:"center", gap:6 }}>
+                <span style={{ color:C.accent }}>✓</span> {f}
+              </p>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      {!submitted ? (
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24, maxWidth:500 }}>
+          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:20 }}>JazzCash Payment</h3>
+          <div style={{ background:C.bg, borderRadius:12, padding:16, marginBottom:20, border:`1px solid ${C.border}` }}>
+            <p style={{ fontSize:13, color:C.textMuted, marginBottom:6 }}>JazzCash Number par payment karein:</p>
+            <p style={{ fontSize:22, fontWeight:800, color:C.accent, fontFamily:fontMono }}>0308-1365193</p>
+            <p style={{ fontSize:12, color:C.textMuted, marginTop:4 }}>Account Name: Khubaib</p>
+            <p style={{ fontSize:14, fontWeight:700, color:C.warn, marginTop:10 }}>
+              Amount: ₨{plans.find(p=>p.id===form.plan)?.price?.toLocaleString()}
+            </p>
+          </div>
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>Transaction ID *</label>
+              <input value={form.transaction_id} onChange={e=>setForm(f=>({...f,transaction_id:e.target.value}))}
+                placeholder="JazzCash transaction ID paste karein"
+                style={{ width:"100%", padding:"10px 14px", background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:10, color:C.text, fontSize:14, outline:"none", fontFamily:fontMono }}
+                onFocus={e=>e.target.style.borderColor=C.accent} onBlur={e=>e.target.style.borderColor=C.border}/>
+            </div>
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>Note (optional)</label>
+              <input value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))}
+                placeholder="Koi baat batana ho toh..."
+                style={{ width:"100%", padding:"10px 14px", background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:10, color:C.text, fontSize:14, outline:"none" }}
+                onFocus={e=>e.target.style.borderColor=C.accent} onBlur={e=>e.target.style.borderColor=C.border}/>
+            </div>
+            <button onClick={handleSubmit} disabled={loading}
+              style={{ padding:"12px 0", borderRadius:10, border:"none", background:C.accent, color:C.bg, fontWeight:700, fontSize:15, cursor:loading?"not-allowed":"pointer", fontFamily:font, opacity:loading?0.7:1 }}>
+              {loading ? "Submit ho raha hai..." : `Submit Payment Request →`}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ background:C.accentDim, border:`1px solid ${C.accent}40`, borderRadius:16, padding:24, maxWidth:500 }}>
+          <p style={{ fontSize:18, fontWeight:700, color:C.accent, marginBottom:8 }}>✅ Request Submit Ho Gaya!</p>
+          <p style={{ fontSize:14, color:C.textDim }}>Admin aapki payment verify karega aur plan activate kar dega. Usually 1-2 ghante mein ho jata hai.</p>
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div style={{ marginTop:32 }}>
+          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:14 }}>Payment History</h3>
+          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, overflow:"hidden" }}>
+            <table style={{ width:"100%", borderCollapse:"collapse" }}>
+              <thead>
+                <tr style={{ borderBottom:`1px solid ${C.border}` }}>
+                  {["Plan","Amount","TXN ID","Status","Date"].map(h => (
+                    <th key={h} style={{ padding:"11px 14px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:.5 }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((r,i) => (
+                  <tr key={i} style={{ borderBottom:`1px solid ${C.border}` }}>
+                    <td style={{ padding:"11px 14px" }}><span style={{ padding:"3px 10px", borderRadius:8, fontSize:12, fontWeight:700, background:C.blueDim, color:C.blue }}>{r.plan}</span></td>
+                    <td style={{ padding:"11px 14px", fontSize:13, fontFamily:fontMono, color:C.accent }}>₨{r.amount?.toLocaleString()}</td>
+                    <td style={{ padding:"11px 14px", fontSize:12, color:C.textDim, fontFamily:fontMono }}>{r.transaction_id}</td>
+                    <td style={{ padding:"11px 14px" }}><span style={{ padding:"3px 10px", borderRadius:8, fontSize:12, fontWeight:700, color:statusColor(r.status), background:statusColor(r.status)+"18" }}>{r.status}</span></td>
+                    <td style={{ padding:"11px 14px", fontSize:12, color:C.textMuted }}>{formatDate(r.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const SettingsPage = ({ provider, setProvider, showToast }) => {
   const [form, setForm] = useState({ phone: provider?.phone || "", city: provider?.city || "" })
   const [loading, setLoading] = useState(false)
@@ -862,6 +1164,7 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
     { id:"customers", icon:"users", label:"Customers" },
     { id:"packages", icon:"package", label:"Packages" },
     { id:"notifications", icon:"bell", label:"Notifications" },
+    { id:"billing", icon:"dollar", label:"Billing & Plans" },
     { id:"settings", icon:"settings", label:"Settings" },
   ]
   return (
@@ -1052,6 +1355,7 @@ export default function ProviderDashboard() {
           {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
           {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
           {active === "notifications" && <NotificationsPage logs={logs} customers={customers} provider={provider} showToast={showToast} refreshLogs={fetchLogs}/>}
+          {active === "billing" && <BillingPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
           {active === "settings" && <SettingsPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
         </main>
       </div>

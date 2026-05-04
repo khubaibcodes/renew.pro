@@ -35,12 +35,12 @@ const I = {
 
 // ─── Colors ──────────────────────────────────────────────
 const C = {
-  bg: "#06080F", card: "#0D1117", cardHover: "#151C28", border: "#1B2332",
-  accent: "#10B981", accentDim: "rgba(16,185,129,0.12)", danger: "#EF4444",
-  dangerDim: "rgba(239,68,68,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
-  blue: "#3B82F6", blueDim: "rgba(59,130,246,0.12)", purple: "#8B5CF6",
-  purpleDim: "rgba(139,92,246,0.12)", cyan: "#06B6D4", cyanDim: "rgba(6,182,212,0.12)",
-  text: "#E2E8F0", textDim: "#94A3B8", textMuted: "#64748B", gold: "#EAB308",
+  bg: "#0F1117", card: "#181D2A", cardHover: "#1E2436", border: "#252D40",
+  accent: "#3B82F6", accentDim: "rgba(59,130,246,0.12)", danger: "#F43F5E",
+  dangerDim: "rgba(244,63,94,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
+  blue: "#6366F1", blueDim: "rgba(99,102,241,0.12)", purple: "#3B82F6",
+  purpleDim: "rgba(59,130,246,0.12)", cyan: "#06B6D4", cyanDim: "rgba(6,182,212,0.12)",
+  text: "#F1F5F9", textDim: "#94A3B8", textMuted: "#64748B", gold: "#F59E0B",
 }
 const font = "'Outfit', sans-serif"
 const mono = "'JetBrains Mono', monospace"
@@ -346,11 +346,178 @@ const MessageLogsPage = ({ msgLogs }) => (
   </div>
 )
 
+// ─── PAYMENTS PAGE ───────────────────────────────────────
+const PaymentsPage = ({ providers, setProviders, showToast }) => {
+  const [requests, setRequests] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [actionId, setActionId] = useState(null)
+
+  useEffect(() => {
+    fetchRequests()
+  }, [])
+
+  const fetchRequests = async () => {
+    const { data } = await supabase
+      .from('payment_requests')
+      .select('*, providers(name, email, owner)')
+      .order('created_at', { ascending: false })
+    if (data) setRequests(data)
+    setLoading(false)
+  }
+
+  const planPrices = { basic: 500, pro: 1000, enterprise: 2500 }
+
+  const handleApprove = async (req) => {
+    setActionId(req.id)
+    try {
+      const planEnd = new Date()
+      planEnd.setMonth(planEnd.getMonth() + 1)
+
+      const { error: reqErr } = await supabase.from('payment_requests')
+        .update({ status: 'approved', reviewed_at: new Date().toISOString() })
+        .eq('id', req.id)
+      if (reqErr) throw reqErr
+
+      const { error: provErr } = await supabase.from('providers')
+        .update({ plan: req.plan, status: 'active' })
+        .eq('id', req.provider_id)
+      if (provErr) throw provErr
+
+      setRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: 'approved' } : r))
+      setProviders(prev => prev.map(p => p.id === req.provider_id ? { ...p, plan: req.plan, status: 'active' } : p))
+      showToast(`✅ ${req.providers?.name} — ${req.plan} plan approved!`)
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const handleReject = async (req) => {
+    setActionId(req.id)
+    try {
+      const { error } = await supabase.from('payment_requests')
+        .update({ status: 'rejected', reviewed_at: new Date().toISOString() })
+        .eq('id', req.id)
+      if (error) throw error
+      setRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: 'rejected' } : r))
+      showToast(`❌ Payment rejected`)
+    } catch (err) {
+      showToast(err.message, "error")
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const pending = requests.filter(r => r.status === 'pending')
+  const reviewed = requests.filter(r => r.status !== 'pending')
+
+  return (
+    <div>
+      <div style={{ marginBottom:28 }}>
+        <p style={{ fontSize:12, color:C.danger, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:2 }}>Admin</p>
+        <h2 style={{ fontSize:26, fontWeight:900 }}>Payment Requests</h2>
+        <p style={{ color:C.textMuted, fontSize:13, marginTop:2 }}>{pending.length} pending approval</p>
+      </div>
+
+      {pending.length > 0 && (
+        <div style={{ marginBottom:28 }}>
+          <h3 style={{ fontSize:15, fontWeight:700, color:C.warn, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={I.alert} size={16} color={C.warn}/> Pending ({pending.length})
+          </h3>
+          <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+            {pending.map(req => (
+              <div key={req.id} className="fu" style={{ background:C.card, border:`1px solid ${C.warn}40`, borderRadius:14, padding:20 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", flexWrap:"wrap", gap:12 }}>
+                  <div>
+                    <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:8 }}>
+                      <div style={{ width:36, height:36, borderRadius:9, background:C.accentDim, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                        <Icon d={I.wifi} size={17} color={C.accent}/>
+                      </div>
+                      <div>
+                        <p style={{ fontSize:15, fontWeight:700 }}>{req.providers?.name}</p>
+                        <p style={{ fontSize:12, color:C.textMuted }}>{req.providers?.email} · {req.providers?.owner}</p>
+                      </div>
+                    </div>
+                    <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
+                      <span style={{ padding:"4px 12px", borderRadius:8, fontSize:12, fontWeight:700, background:C.blueDim, color:C.blue }}>
+                        {req.plan.toUpperCase()} Plan
+                      </span>
+                      <span style={{ padding:"4px 12px", borderRadius:8, fontSize:12, fontWeight:700, background:C.accentDim, color:C.accent }}>
+                        ₨{req.amount.toLocaleString()}
+                      </span>
+                      <span style={{ padding:"4px 12px", borderRadius:8, fontSize:12, fontWeight:600, background:C.bg, color:C.textDim }}>
+                        TXN: {req.transaction_id}
+                      </span>
+                    </div>
+                    {req.notes && <p style={{ fontSize:12, color:C.textDim, marginTop:8 }}>Note: {req.notes}</p>}
+                    <p style={{ fontSize:11, color:C.textMuted, marginTop:6 }}>
+                      {new Date(req.created_at).toLocaleString("en-PK")}
+                    </p>
+                  </div>
+                  <div style={{ display:"flex", gap:8 }}>
+                    <button onClick={() => handleApprove(req)} disabled={actionId === req.id}
+                      style={{ padding:"9px 20px", borderRadius:9, border:"none", background:C.accent, color:C.bg, fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:font, opacity:actionId===req.id?0.6:1 }}>
+                      ✅ Approve
+                    </button>
+                    <button onClick={() => handleReject(req)} disabled={actionId === req.id}
+                      style={{ padding:"9px 20px", borderRadius:9, border:`1.5px solid ${C.danger}`, background:"transparent", color:C.danger, fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:font, opacity:actionId===req.id?0.6:1 }}>
+                      ❌ Reject
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {pending.length === 0 && (
+        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:40, textAlign:"center", marginBottom:28 }}>
+          <p style={{ color:C.accent, fontSize:16, fontWeight:600 }}>✅ Koi pending request nahi hai</p>
+        </div>
+      )}
+
+      {reviewed.length > 0 && (
+        <div>
+          <h3 style={{ fontSize:15, fontWeight:700, color:C.textDim, marginBottom:14 }}>History</h3>
+          <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, overflow:"hidden" }}>
+            <table style={{ width:"100%", borderCollapse:"collapse" }}>
+              <thead>
+                <tr style={{ borderBottom:`1px solid ${C.border}` }}>
+                  {["Provider","Plan","Amount","TXN ID","Status","Date"].map(h => (
+                    <th key={h} style={{ padding:"11px 14px", textAlign:"left", fontSize:11, fontWeight:700, color:C.textMuted, textTransform:"uppercase", letterSpacing:.5 }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {reviewed.map(req => (
+                  <tr key={req.id} style={{ borderBottom:`1px solid ${C.border}` }}
+                    onMouseEnter={e=>e.currentTarget.style.background=C.cardHover}
+                    onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+                    <td style={{ padding:"11px 14px", fontSize:13, fontWeight:600 }}>{req.providers?.name}</td>
+                    <td style={{ padding:"11px 14px" }}><Badge color={C.blue}>{req.plan}</Badge></td>
+                    <td style={{ padding:"11px 14px", fontSize:13, fontFamily:mono, color:C.accent }}>₨{req.amount.toLocaleString()}</td>
+                    <td style={{ padding:"11px 14px", fontSize:12, color:C.textDim, fontFamily:mono }}>{req.transaction_id}</td>
+                    <td style={{ padding:"11px 14px" }}><Badge color={req.status==="approved"?C.accent:C.danger}>{req.status}</Badge></td>
+                    <td style={{ padding:"11px 14px", fontSize:12, color:C.textMuted }}>{formatDate(req.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── SIDEBAR ─────────────────────────────────────────────
-const Sidebar = ({ active, setActive, onLogout }) => {
+const Sidebar = ({ active, setActive, onLogout, pendingCount }) => {
   const items = [
     { id:"overview", icon:"home", label:"Overview" },
     { id:"providers", icon:"wifi", label:"WiFi Providers" },
+    { id:"payments", icon:"dollar", label:"Payments", badge: pendingCount },
     { id:"messages", icon:"send", label:"Message Logs" },
   ]
   return (
@@ -367,8 +534,9 @@ const Sidebar = ({ active, setActive, onLogout }) => {
       <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
       <div style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
         {items.map(it => (
-          <button key={it.id} onClick={()=>setActive(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim }}>
+          <button key={it.id} onClick={()=>setActive(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
             <Icon d={I[it.icon]} size={17}/> {it.label}
+            {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10 }}>{it.badge}</span>}
           </button>
         ))}
       </div>
@@ -440,6 +608,7 @@ export default function AdminPanel() {
   const [user, setUser] = useState(null)
   const [providers, setProviders] = useState([])
   const [msgLogs, setMsgLogs] = useState([])
+  const [pendingPayments, setPendingPayments] = useState(0)
   const [active, setActive] = useState("overview")
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
@@ -460,7 +629,13 @@ export default function AdminPanel() {
     if (!user) return
     fetchProviders()
     fetchMsgLogs()
+    fetchPendingCount()
   }, [user])
+
+  const fetchPendingCount = async () => {
+    const { count } = await supabase.from('payment_requests').select('id', { count:'exact', head:true }).eq('status','pending')
+    if (count) setPendingPayments(count)
+  }
 
   const fetchProviders = async () => {
     const { data } = await supabase
@@ -504,10 +679,11 @@ export default function AdminPanel() {
     <>
       <style>{globalCSS}</style>
       <div style={{ display:"flex", minHeight:"100vh" }}>
-        <Sidebar active={active} setActive={setActive} onLogout={handleLogout}/>
+        <Sidebar active={active} setActive={setActive} onLogout={handleLogout} pendingCount={pendingPayments}/>
         <main style={{ flex:1, padding:32, overflowY:"auto" }}>
           {active==="overview" && <OverviewPage providers={providers} msgLogs={msgLogs}/>}
           {active==="providers" && <ProvidersPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
+          {active==="payments" && <PaymentsPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
           {active==="messages" && <MessageLogsPage msgLogs={msgLogs}/>}
         </main>
       </div>
