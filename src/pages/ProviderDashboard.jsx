@@ -1,15 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from "react"
-
-const useIsMobile = () => {
-  const [mobile, setMobile] = useState(false)
-  useEffect(() => {
-    const check = () => setMobile(window.innerWidth < 900)
-    check()
-    window.addEventListener("resize", check)
-    return () => window.removeEventListener("resize", check)
-  }, [])
-  return mobile
-}
 import { supabase } from "../lib/supabase"
 import { signIn, signUp, signOut, getProvider } from "../lib/auth"
 import { sendWhatsApp, templates } from "../lib/whatsapp"
@@ -77,20 +66,19 @@ const globalStyles = `
   input, select, textarea { font-family:${font}; }
   @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
   .fade-in { animation: fadeIn 0.4s ease forwards; }
-  @media(max-width:768px){
-    .prov-layout{flex-direction:column!important}
-    .prov-sidebar{width:100%!important;min-height:auto!important;flex-direction:row!important;padding:8px 6px!important;border-right:none!important;border-bottom:1px solid ${C.border}!important;position:sticky!important;top:0!important;z-index:100!important;overflow-x:auto;align-items:center}
-    .prov-sidebar-logo{display:none!important}
-    .prov-sidebar-nav{flex-direction:row!important;gap:2px!important;flex:1;overflow-x:auto}
-    .prov-sidebar-label{display:none!important}
-    .prov-sidebar-footer{border-top:none!important;padding-top:0!important;flex-direction:row!important;gap:4px}
-    .prov-sidebar-info{display:none!important}
-    .prov-main{padding:14px!important}
+  .p-drawer{position:fixed;top:0;left:0;bottom:0;width:250px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:24px 16px;transform:translateX(0);transition:transform .25s ease}
+  .p-drawer.closed{transform:translateX(-100%)}
+  .p-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:400}
+  .p-topbar{display:none;position:fixed;top:0;left:0;right:0;height:52px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
+  .p-content{margin-left:250px;flex:1;padding:32px;min-width:0;min-height:100vh;overflow-y:auto}
+  .two-col-grid{grid-template-columns:1fr 1fr}
+  @media(max-width:850px){
+    .p-drawer{transform:translateX(-100%)}
+    .p-drawer.open{transform:translateX(0)}
+    .p-overlay.open{display:block}
+    .p-topbar{display:flex}
+    .p-content{margin-left:0;padding:66px 14px 14px}
     .two-col-grid{grid-template-columns:1fr!important}
-    .stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))!important}
-  }
-  @media(max-width:480px){
-    .prov-main{padding:10px!important}
   }
 `
 
@@ -1184,9 +1172,7 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
 }
 
 // ─── SIDEBAR ─────────────────────────────────────────────
-const Sidebar = ({ active, setActive, provider, onLogout }) => {
-  const mob = useIsMobile()
-  const [open, setOpen] = useState(false)
+const Sidebar = ({ active, setActive, provider, onLogout, open, setOpen }) => {
   const items = [
     { id:"dashboard", icon:"dashboard", label:"Dashboard" },
     { id:"customers", icon:"users", label:"Customers" },
@@ -1195,44 +1181,44 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
     { id:"billing", icon:"dollar", label:"Billing & Plans" },
     { id:"settings", icon:"settings", label:"Settings" },
   ]
-
-  if (mob) return (
+  const nav = (id) => { setActive(id); setOpen(false) }
+  return (
     <>
-      {/* Fixed top bar */}
-      <div style={{ position:"fixed", top:0, left:0, right:0, zIndex:200, height:52, background:C.card, borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", padding:"0 16px", gap:12 }}>
-        <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", cursor:"pointer", color:C.text, display:"flex", padding:6 }}>
-          <Icon d={open ? Icons.x : "M3 12h18 M3 6h18 M3 18h18"} size={22}/>
+      {/* Mobile top bar */}
+      <div className="p-topbar">
+        <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", cursor:"pointer", color:C.text, display:"flex", padding:4 }}>
+          <Icon d="M3 12h18 M3 6h18 M3 18h18" size={22}/>
         </button>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           <div style={{ width:28, height:28, borderRadius:7, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={Icons.wifi} size={14} color="#fff"/>
+            <Icon d={Icons.wifi} size={13} color="#fff"/>
           </div>
-          <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+          <p style={{ fontSize:15, fontWeight:800, color:C.text }}>Renew<span style={{color:C.accent}}>Pro</span></p>
         </div>
-        {provider && <span style={{ marginLeft:"auto", fontSize:12, color:C.textMuted }}>{provider.plan} plan</span>}
+        {provider && <span style={{ marginLeft:"auto", fontSize:11, color:C.textMuted }}>{provider.plan}</span>}
       </div>
-      {/* Spacer */}
-      <div style={{ height:52 }}/>
+
       {/* Overlay */}
-      {open && <div onClick={()=>setOpen(false)} style={{ position:"fixed", inset:0, zIndex:300, background:"rgba(0,0,0,0.55)" }}/>}
+      <div className={`p-overlay${open?" open":""}`} onClick={()=>setOpen(false)}/>
+
       {/* Drawer */}
-      <div style={{ position:"fixed", top:0, left:0, bottom:0, zIndex:400, width:260, background:C.card, borderRight:`1px solid ${C.border}`, padding:"16px 12px", display:"flex", flexDirection:"column", transform: open ? "translateX(0)" : "translateX(-100%)", transition:"transform 0.25s ease" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
-          <div style={{ width:32, height:32, borderRadius:8, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={Icons.wifi} size={16} color="#fff"/>
+      <div className={`p-drawer${open?" open":""}`}>
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 4px", marginBottom:8 }}>
+          <div style={{ width:34, height:34, borderRadius:10, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Icon d={Icons.wifi} size={17} color="#fff"/>
           </div>
           <div>
-            <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+            <p style={{ fontSize:15, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
             <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
           </div>
-          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted }}>
+          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted, display:"flex" }}>
             <Icon d={Icons.x} size={18}/>
           </button>
         </div>
-        <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
+        <div style={{ width:"100%", height:1, background:C.border, margin:"14px 0 18px" }}/>
         <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
           {items.map(item => (
-            <button key={item.id} onClick={()=>{ setActive(item.id); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:12, padding:"13px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all 0.2s", textAlign:"left", background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, width:"100%" }}>
+            <button key={item.id} onClick={()=>nav(item.id)} style={{ display:"flex", alignItems:"center", gap:12, padding:"12px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all 0.2s", textAlign:"left", background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, width:"100%" }}>
               <Icon d={Icons[item.icon]} size={18}/>{item.label}
             </button>
           ))}
@@ -1250,38 +1236,6 @@ const Sidebar = ({ active, setActive, provider, onLogout }) => {
         </div>
       </div>
     </>
-  )
-
-  return (
-    <div style={{ width:240, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"24px 16px", display:"flex", flexDirection:"column" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
-        <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-          <Icon d={Icons.wifi} size={18} color="#fff"/>
-        </div>
-        <div>
-          <p style={{ fontSize:16, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
-          <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
-        </div>
-      </div>
-      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
-        {items.map(item => (
-          <button key={item.id} onClick={() => setActive(item.id)} style={{ display:"flex", alignItems:"center", gap:12, padding:"11px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all 0.2s", textAlign:"left", background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, width:"100%" }}>
-            <Icon d={Icons[item.icon]} size={18}/>{item.label}
-          </button>
-        ))}
-      </div>
-      <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
-        {provider && (
-          <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
-            <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
-            <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
-          </div>
-        )}
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
-          <Icon d={Icons.logout} size={18}/>Logout
-        </button>
-      </div>
-    </div>
   )
 }
 
@@ -1363,6 +1317,7 @@ export default function ProviderDashboard() {
   const [active, setActive] = useState("dashboard")
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const showToast = useCallback((message, type="success") => {
     setToast({ message, type })
@@ -1424,21 +1379,18 @@ export default function ProviderDashboard() {
     </>
   )
 
-  const mob = useIsMobile()
   return (
     <>
       <style>{globalStyles}</style>
-      <div style={{ display:"flex", minHeight:"100vh" }}>
-        <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout}/>
-        <main style={{ flex:1, padding: mob ? 14 : 32, overflowY:"auto", minWidth:0 }}>
-          {active === "dashboard" && <DashboardPage customers={customers} logs={logs} provider={provider}/>}
-          {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
-          {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
-          {active === "notifications" && <NotificationsPage logs={logs} customers={customers} provider={provider} showToast={showToast} refreshLogs={fetchLogs}/>}
-          {active === "billing" && <BillingPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
-          {active === "settings" && <SettingsPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
-        </main>
-      </div>
+      <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout} open={sidebarOpen} setOpen={setSidebarOpen}/>
+      <main className="p-content">
+        {active === "dashboard" && <DashboardPage customers={customers} logs={logs} provider={provider}/>}
+        {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
+        {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
+        {active === "notifications" && <NotificationsPage logs={logs} customers={customers} provider={provider} showToast={showToast} refreshLogs={fetchLogs}/>}
+        {active === "billing" && <BillingPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
+        {active === "settings" && <SettingsPage provider={provider} setProvider={setProvider} showToast={showToast}/>}
+      </main>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)}/>}
     </>
   )

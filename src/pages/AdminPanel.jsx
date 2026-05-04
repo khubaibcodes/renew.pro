@@ -1,15 +1,4 @@
 import { useState, useEffect, useCallback } from "react"
-
-const useIsMobile = () => {
-  const [mobile, setMobile] = useState(false)
-  useEffect(() => {
-    const check = () => setMobile(window.innerWidth < 900)
-    check()
-    window.addEventListener("resize", check)
-    return () => window.removeEventListener("resize", check)
-  }, [])
-  return mobile
-}
 import { supabase } from "../lib/supabase"
 
 // ─── Helpers ─────────────────────────────────────────────
@@ -63,19 +52,18 @@ const globalCSS = `
   input,select,textarea{font-family:${font}}
   @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
   .fu{animation:fadeUp .45s ease forwards;opacity:0}
-  @media(max-width:768px){
-    .admin-layout{flex-direction:column!important}
-    .admin-sidebar{width:100%!important;min-height:auto!important;flex-direction:row!important;padding:8px 6px!important;border-right:none!important;border-bottom:1px solid ${C.border}!important;position:sticky!important;top:0!important;z-index:100!important;overflow-x:auto;align-items:center}
-    .admin-sidebar-logo{display:none!important}
-    .admin-sidebar-divider{display:none!important}
-    .admin-sidebar-nav{flex-direction:row!important;gap:2px!important;flex:1;overflow-x:auto}
-    .admin-sidebar-label{display:none!important}
-    .admin-sidebar-logout{border-top:none!important;padding-top:0!important}
-    .admin-main{padding:14px!important}
-    .admin-two-col{grid-template-columns:1fr!important}
-  }
-  @media(max-width:480px){
-    .admin-main{padding:10px!important}
+  .a-drawer{position:fixed;top:0;left:0;bottom:0;width:240px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:20px 14px;transform:translateX(0);transition:transform .25s ease}
+  .a-drawer.closed{transform:translateX(-100%)}
+  .a-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:400}
+  .a-topbar{display:none;position:fixed;top:0;left:0;right:0;height:52px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
+  .a-content{margin-left:240px;flex:1;padding:32px;min-width:0;min-height:100vh;overflow-y:auto}
+  @media(max-width:850px){
+    .a-drawer{transform:translateX(-100%)}
+    .a-drawer.open{transform:translateX(0)}
+    .a-overlay.open{display:block}
+    .a-topbar{display:flex}
+    .a-content{margin-left:0;padding:66px 14px 14px}
+    .a-two-col{grid-template-columns:1fr!important}
   }
 `
 
@@ -538,38 +526,36 @@ const PaymentsPage = ({ providers, setProviders, showToast }) => {
 }
 
 // ─── SIDEBAR ─────────────────────────────────────────────
-const Sidebar = ({ active, setActive, onLogout, pendingCount }) => {
-  const mob = useIsMobile()
-  const [open, setOpen] = useState(false)
+const Sidebar = ({ active, setActive, onLogout, pendingCount, open, setOpen }) => {
   const items = [
     { id:"overview", icon:"home", label:"Overview" },
     { id:"providers", icon:"wifi", label:"WiFi Providers" },
     { id:"payments", icon:"dollar", label:"Payments", badge: pendingCount },
     { id:"messages", icon:"send", label:"Message Logs" },
   ]
-
-  if (mob) return (
+  const nav = (id) => { setActive(id); setOpen(false) }
+  return (
     <>
-      {/* Top bar */}
-      <div style={{ position:"fixed", top:0, left:0, right:0, zIndex:200, height:52, background:C.card, borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", padding:"0 16px", gap:12 }}>
-        <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", cursor:"pointer", color:C.text, display:"flex", padding:6 }}>
-          <Icon d={open ? I.x : "M3 12h18 M3 6h18 M3 18h18"} size={22}/>
+      {/* Mobile top bar — hidden on desktop via CSS */}
+      <div className="a-topbar">
+        <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", cursor:"pointer", color:C.text, display:"flex", padding:4 }}>
+          <Icon d="M3 12h18 M3 6h18 M3 18h18" size={22}/>
         </button>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           <div style={{ width:28, height:28, borderRadius:7, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={I.shield} size={14} color="#fff"/>
+            <Icon d={I.shield} size={13} color="#fff"/>
           </div>
-          <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+          <p style={{ fontSize:15, fontWeight:800, color:C.text }}>Renew<span style={{color:C.accent}}>Pro</span></p>
         </div>
-        {pendingCount > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:10 }}>{pendingCount} pending</span>}
+        {pendingCount > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:10 }}>{pendingCount}</span>}
       </div>
-      {/* Spacer for fixed top bar */}
-      <div style={{ height:52 }}/>
-      {/* Overlay */}
-      {open && <div onClick={()=>setOpen(false)} style={{ position:"fixed", inset:0, zIndex:300, background:"rgba(0,0,0,0.5)" }}/>}
-      {/* Drawer */}
-      <div style={{ position:"fixed", top:0, left:0, bottom:0, zIndex:400, width:240, background:C.card, borderRight:`1px solid ${C.border}`, padding:"16px 12px", display:"flex", flexDirection:"column", transform: open ? "translateX(0)" : "translateX(-100%)", transition:"transform 0.25s ease" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
+
+      {/* Overlay — only visible on mobile when drawer open */}
+      <div className={`a-overlay${open?" open":""}`} onClick={()=>setOpen(false)}/>
+
+      {/* Drawer — always in DOM, CSS controls transform */}
+      <div className={`a-drawer${open?" open":""}`}>
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 4px", marginBottom:8 }}>
           <div style={{ width:32, height:32, borderRadius:8, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
             <Icon d={I.shield} size={16} color="#fff"/>
           </div>
@@ -577,54 +563,26 @@ const Sidebar = ({ active, setActive, onLogout, pendingCount }) => {
             <p style={{ fontSize:14, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
             <p style={{ fontSize:10, color:C.danger, fontWeight:700, letterSpacing:.5 }}>SUPER ADMIN</p>
           </div>
-          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted }}>
+          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted, display:"flex" }}>
             <Icon d={I.x} size={18}/>
           </button>
         </div>
         <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
         <div style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
           {items.map(it => (
-            <button key={it.id} onClick={()=>{ setActive(it.id); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:10, padding:"12px 14px", borderRadius:10, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
-              <Icon d={I[it.icon]} size={18}/> {it.label}
+            <button key={it.id} onClick={()=>nav(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
+              <Icon d={I[it.icon]} size={17}/> {it.label}
               {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10 }}>{it.badge}</span>}
             </button>
           ))}
         </div>
         <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
-          <button onClick={()=>{ onLogout(); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:10, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
-            <Icon d={I.logout} size={17}/> Logout
+          <button onClick={()=>{ onLogout(); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 12px", borderRadius:9, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font }}>
+            <Icon d={I.logout} size={16}/> Logout
           </button>
         </div>
       </div>
     </>
-  )
-
-  return (
-    <div style={{ width:230, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"20px 14px", display:"flex", flexDirection:"column" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
-        <div style={{ width:34, height:34, borderRadius:9, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-          <Icon d={I.shield} size={17} color="#fff"/>
-        </div>
-        <div>
-          <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
-          <p style={{ fontSize:10, color:C.danger, fontWeight:700, letterSpacing:.5 }}>SUPER ADMIN</p>
-        </div>
-      </div>
-      <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
-      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
-        {items.map(it => (
-          <button key={it.id} onClick={()=>setActive(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
-            <Icon d={I[it.icon]} size={17}/> {it.label}
-            {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10 }}>{it.badge}</span>}
-          </button>
-        ))}
-      </div>
-      <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 12px", borderRadius:9, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font }}>
-          <Icon d={I.logout} size={16}/> Logout
-        </button>
-      </div>
-    </div>
   )
 }
 
@@ -691,6 +649,7 @@ export default function AdminPanel() {
   const [active, setActive] = useState("overview")
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const showToast = (message, type="success") => {
     setToast({ message, type })
@@ -754,19 +713,16 @@ export default function AdminPanel() {
     </>
   )
 
-  const mob = useIsMobile()
   return (
     <>
       <style>{globalCSS}</style>
-      <div style={{ display:"flex", minHeight:"100vh" }}>
-        <Sidebar active={active} setActive={setActive} onLogout={handleLogout} pendingCount={pendingPayments}/>
-        <main style={{ flex:1, padding: mob ? 14 : 32, overflowY:"auto", minWidth:0 }}>
-          {active==="overview" && <OverviewPage providers={providers} msgLogs={msgLogs}/>}
-          {active==="providers" && <ProvidersPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
-          {active==="payments" && <PaymentsPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
-          {active==="messages" && <MessageLogsPage msgLogs={msgLogs}/>}
-        </main>
-      </div>
+      <Sidebar active={active} setActive={setActive} onLogout={handleLogout} pendingCount={pendingPayments} open={sidebarOpen} setOpen={setSidebarOpen}/>
+      <main className="a-content">
+        {active==="overview" && <OverviewPage providers={providers} msgLogs={msgLogs}/>}
+        {active==="providers" && <ProvidersPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
+        {active==="payments" && <PaymentsPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
+        {active==="messages" && <MessageLogsPage msgLogs={msgLogs}/>}
+      </main>
       {toast && <Toast message={toast.message} type={toast.type} onClose={()=>setToast(null)}/>}
     </>
   )
