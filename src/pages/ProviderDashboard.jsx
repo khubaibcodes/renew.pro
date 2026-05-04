@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 
 const useIsMobile = () => {
-  const [mobile, setMobile] = useState(window.innerWidth <= 768)
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 768px)").matches)
   useEffect(() => {
-    const h = () => setMobile(window.innerWidth <= 768)
-    window.addEventListener("resize", h)
-    return () => window.removeEventListener("resize", h)
+    const mq = window.matchMedia("(max-width: 768px)")
+    const h = (e) => setMobile(e.matches)
+    mq.addEventListener("change", h)
+    return () => mq.removeEventListener("change", h)
   }, [])
   return mobile
 }
@@ -1185,76 +1186,101 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
 // ─── SIDEBAR ─────────────────────────────────────────────
 const Sidebar = ({ active, setActive, provider, onLogout }) => {
   const mob = useIsMobile()
+  const [open, setOpen] = useState(false)
   const items = [
     { id:"dashboard", icon:"dashboard", label:"Dashboard" },
     { id:"customers", icon:"users", label:"Customers" },
     { id:"packages", icon:"package", label:"Packages" },
-    { id:"notifications", icon:"bell", label:"Alerts" },
-    { id:"billing", icon:"dollar", label:"Billing" },
+    { id:"notifications", icon:"bell", label:"Notifications" },
+    { id:"billing", icon:"dollar", label:"Billing & Plans" },
     { id:"settings", icon:"settings", label:"Settings" },
   ]
-  return (
-    <div style={{
-      width: mob ? "100%" : 240,
-      minHeight: mob ? "auto" : "100vh",
-      background: C.card,
-      borderRight: mob ? "none" : `1px solid ${C.border}`,
-      borderBottom: mob ? `1px solid ${C.border}` : "none",
-      padding: mob ? "8px 6px" : "24px 16px",
-      display: "flex",
-      flexDirection: mob ? "row" : "column",
-      alignItems: mob ? "center" : "stretch",
-      position: mob ? "sticky" : "relative",
-      top: mob ? 0 : "auto",
-      zIndex: mob ? 100 : "auto",
-      overflowX: mob ? "auto" : "visible",
-    }}>
-      {!mob && (
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
-          <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={Icons.wifi} size={18} color="#fff"/>
+
+  if (mob) return (
+    <>
+      {/* Fixed top bar */}
+      <div style={{ position:"fixed", top:0, left:0, right:0, zIndex:200, height:52, background:C.card, borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", padding:"0 16px", gap:12 }}>
+        <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", cursor:"pointer", color:C.text, display:"flex", padding:6 }}>
+          <Icon d={open ? Icons.x : "M3 12h18 M3 6h18 M3 18h18"} size={22}/>
+        </button>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          <div style={{ width:28, height:28, borderRadius:7, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Icon d={Icons.wifi} size={14} color="#fff"/>
+          </div>
+          <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+        </div>
+        {provider && <span style={{ marginLeft:"auto", fontSize:12, color:C.textMuted }}>{provider.plan} plan</span>}
+      </div>
+      {/* Spacer */}
+      <div style={{ height:52 }}/>
+      {/* Overlay */}
+      {open && <div onClick={()=>setOpen(false)} style={{ position:"fixed", inset:0, zIndex:300, background:"rgba(0,0,0,0.55)" }}/>}
+      {/* Drawer */}
+      <div style={{ position:"fixed", top:0, left:0, bottom:0, zIndex:400, width:260, background:C.card, borderRight:`1px solid ${C.border}`, padding:"16px 12px", display:"flex", flexDirection:"column", transform: open ? "translateX(0)" : "translateX(-100%)", transition:"transform 0.25s ease" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
+          <div style={{ width:32, height:32, borderRadius:8, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Icon d={Icons.wifi} size={16} color="#fff"/>
           </div>
           <div>
-            <p style={{ fontSize:16, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+            <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
             <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
           </div>
-        </div>
-      )}
-      <div style={{ flex:1, display:"flex", flexDirection: mob ? "row" : "column", gap: mob ? 2 : 4, overflowX: mob ? "auto" : "visible" }}>
-        {items.map(item => (
-          <button key={item.id} onClick={() => setActive(item.id)} style={{
-            display:"flex", alignItems:"center", justifyContent: mob ? "center" : "flex-start",
-            gap:10, padding: mob ? "10px 14px" : "11px 14px",
-            borderRadius:12, border:"none", cursor:"pointer",
-            fontSize: mob ? 13 : 14, fontWeight:500,
-            fontFamily:font, transition:"all 0.2s",
-            background: active === item.id ? C.accentDim : "transparent",
-            color: active === item.id ? C.accent : C.textDim,
-            width: mob ? "auto" : "100%", flexShrink: mob ? 0 : 1,
-          }}>
-            <Icon d={Icons[item.icon]} size={18}/>
-            {!mob && item.label}
+          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted }}>
+            <Icon d={Icons.x} size={18}/>
           </button>
-        ))}
-      </div>
-      {!mob && (
+        </div>
+        <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
+        <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
+          {items.map(item => (
+            <button key={item.id} onClick={()=>{ setActive(item.id); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:12, padding:"13px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all 0.2s", textAlign:"left", background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, width:"100%" }}>
+              <Icon d={Icons[item.icon]} size={18}/>{item.label}
+            </button>
+          ))}
+        </div>
         <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
           {provider && (
-            <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
+            <div style={{ padding:"8px 8px 12px" }}>
               <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
               <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
             </div>
           )}
-          <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
+          <button onClick={()=>{ onLogout(); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"11px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
             <Icon d={Icons.logout} size={18}/>Logout
           </button>
         </div>
-      )}
-      {mob && (
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", justifyContent:"center", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", flexShrink:0 }}>
-          <Icon d={Icons.logout} size={18}/>
+      </div>
+    </>
+  )
+
+  return (
+    <div style={{ width:240, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"24px 16px", display:"flex", flexDirection:"column" }}>
+      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
+        <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+          <Icon d={Icons.wifi} size={18} color="#fff"/>
+        </div>
+        <div>
+          <p style={{ fontSize:16, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+          <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
+        </div>
+      </div>
+      <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
+        {items.map(item => (
+          <button key={item.id} onClick={() => setActive(item.id)} style={{ display:"flex", alignItems:"center", gap:12, padding:"11px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all 0.2s", textAlign:"left", background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, width:"100%" }}>
+            <Icon d={Icons[item.icon]} size={18}/>{item.label}
+          </button>
+        ))}
+      </div>
+      <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
+        {provider && (
+          <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
+            <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
+            <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
+          </div>
+        )}
+        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
+          <Icon d={Icons.logout} size={18}/>Logout
         </button>
-      )}
+      </div>
     </div>
   )
 }
@@ -1402,9 +1428,9 @@ export default function ProviderDashboard() {
   return (
     <>
       <style>{globalStyles}</style>
-      <div style={{ display:"flex", flexDirection: mob ? "column" : "row", minHeight:"100vh" }}>
+      <div style={{ display:"flex", minHeight:"100vh" }}>
         <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout}/>
-        <main style={{ flex:1, padding: mob ? 14 : 32, overflowY:"auto" }}>
+        <main style={{ flex:1, padding: mob ? 14 : 32, overflowY:"auto", minWidth:0 }}>
           {active === "dashboard" && <DashboardPage customers={customers} logs={logs} provider={provider}/>}
           {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
           {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
