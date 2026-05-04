@@ -53,17 +53,28 @@ const globalCSS = `
   @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
   .fu{animation:fadeUp .45s ease forwards;opacity:0}
   .a-drawer{position:fixed;top:0;left:0;bottom:0;width:240px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:20px 14px;transform:translateX(0);transition:transform .25s ease}
-  .a-drawer.closed{transform:translateX(-100%)}
   .a-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:400}
   .a-topbar{display:none;position:fixed;top:0;left:0;right:0;height:52px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .a-content{margin-left:240px;flex:1;padding:32px;min-width:0;min-height:100vh;overflow-y:auto}
+  .a-content{margin-left:240px;padding:32px;min-width:0;min-height:100vh}
+  .a-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
+  .a-two-col{display:grid;grid-template-columns:1.4fr 1fr;gap:18px}
+  table{width:100%;border-collapse:collapse}
+  .a-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media(max-width:1024px){
+    .a-content{padding:24px}
+    .a-two-col{grid-template-columns:1fr}
+  }
   @media(max-width:850px){
     .a-drawer{transform:translateX(-100%)}
     .a-drawer.open{transform:translateX(0)}
     .a-overlay.open{display:block}
     .a-topbar{display:flex}
-    .a-content{margin-left:0;padding:66px 14px 14px}
-    .a-two-col{grid-template-columns:1fr!important}
+    .a-content{margin-left:0;padding:66px 16px 16px}
+    .a-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  }
+  @media(max-width:480px){
+    .a-content{padding:62px 10px 10px}
+    .a-grid{grid-template-columns:1fr 1fr;gap:8px}
   }
 `
 
@@ -141,14 +152,14 @@ const OverviewPage = ({ providers, msgLogs }) => {
         <h2 style={{ fontSize:28, fontWeight:900, letterSpacing:-.5 }}>System Overview</h2>
         <p style={{ color:C.textMuted, fontSize:13, marginTop:4 }}>{new Date().toLocaleDateString("en-PK", { weekday:"long", day:"numeric", month:"long", year:"numeric" })}</p>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))", gap:14, marginBottom:28 }}>
+      <div className="a-grid">
         <Stat title="Total Providers" value={providers.length} sub={`${active} active · ${trial} trial`} icon="wifi" color={C.accent}/>
         <Stat title="Monthly Revenue" value={`₨${(totalRev/1000).toFixed(0)}k`} sub="From active subscriptions" icon="dollar" color={C.blue}/>
         <Stat title="Total WiFi Clients" value={totalClients.toLocaleString()} sub="Across all providers" icon="users" color={C.purple}/>
         <Stat title="Messages Today" value={msgToday.toLocaleString()} sub="WhatsApp notifications" icon="send" color={C.cyan}/>
         <Stat title="Churned/Expired" value={expired} sub="Need follow-up" icon="alert" color={C.danger}/>
       </div>
-      <div className="admin-two-col" style={{ display:"grid", gridTemplateColumns:"1.4fr 1fr", gap:18 }}>
+      <div className="a-two-col">
         <div className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:22 }}>
           <h3 style={{ fontSize:15, fontWeight:700, marginBottom:20 }}>Revenue by Provider</h3>
           <RevenueChart providers={providers}/>

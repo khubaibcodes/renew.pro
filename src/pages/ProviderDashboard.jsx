@@ -70,15 +70,28 @@ const globalStyles = `
   .p-drawer.closed{transform:translateX(-100%)}
   .p-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:400}
   .p-topbar{display:none;position:fixed;top:0;left:0;right:0;height:52px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .p-content{margin-left:250px;flex:1;padding:32px;min-width:0;min-height:100vh;overflow-y:auto}
-  .two-col-grid{grid-template-columns:1fr 1fr}
+  .p-content{margin-left:250px;padding:32px;min-width:0;min-height:100vh}
+  .p-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:32px}
+  .p-two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .two-col-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  table{width:100%;border-collapse:collapse}
+  .p-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media(max-width:1024px){
+    .p-content{padding:24px}
+    .p-two-col{grid-template-columns:1fr}
+    .two-col-grid{grid-template-columns:1fr}
+  }
   @media(max-width:850px){
     .p-drawer{transform:translateX(-100%)}
     .p-drawer.open{transform:translateX(0)}
     .p-overlay.open{display:block}
     .p-topbar{display:flex}
-    .p-content{margin-left:0;padding:66px 14px 14px}
-    .two-col-grid{grid-template-columns:1fr!important}
+    .p-content{margin-left:0;padding:66px 16px 16px}
+    .p-stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px}
+  }
+  @media(max-width:480px){
+    .p-content{padding:62px 10px 10px}
+    .p-stat-grid{grid-template-columns:1fr 1fr;gap:8px}
   }
 `
 
@@ -216,13 +229,13 @@ const DashboardPage = ({ customers, logs, provider }) => {
         <h2 style={{ fontSize:26, fontWeight:800, letterSpacing:-0.5 }}>Dashboard</h2>
         <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Overview of your WiFi business</p>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px,1fr))", gap:16, marginBottom:32 }}>
+      <div className="p-stat-grid">
         <StatCard title="Total Clients" value={customers.length} subtitle={`${active} active`} icon="users" color={C.accent}/>
         <StatCard title="Expiring Soon" value={expiringIn7.length} subtitle="Next 7 days" icon="alert" color={C.warn}/>
         <StatCard title="Suspended" value={suspended} subtitle="Payment overdue" icon="x" color={C.danger}/>
         <StatCard title="Monthly Revenue" value={`₨${revenue.toLocaleString()}`} subtitle="Active packages" icon="zap" color={C.blue}/>
       </div>
-      <div className="two-col-grid" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+      <div className="p-two-col">
         <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
           <h3 style={{ fontSize:16, fontWeight:700, marginBottom:16, display:"flex", alignItems:"center", gap:8 }}>
             <Icon d={Icons.alert} size={18} color={C.warn}/> Expiring Soon
@@ -1020,7 +1033,7 @@ const BillingPage = ({ provider, setProvider, showToast }) => {
         </div>
       </div>
 
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(220px,1fr))", gap:16, marginBottom:32 }}>
+      <div className="p-stat-grid" style={{ marginBottom:32 }}>
         {plans.map(plan => (
           <div key={plan.id} onClick={() => setForm(f=>({...f, plan:plan.id}))}
             style={{ background: form.plan===plan.id ? C.accentDim : C.card, border:`2px solid ${form.plan===plan.id ? C.accent : C.border}`, borderRadius:16, padding:20, cursor:"pointer", transition:"all 0.2s" }}>
