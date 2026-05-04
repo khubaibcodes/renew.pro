@@ -1,4 +1,14 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
+
+const useIsMobile = () => {
+  const [mobile, setMobile] = useState(window.innerWidth <= 768)
+  useEffect(() => {
+    const h = () => setMobile(window.innerWidth <= 768)
+    window.addEventListener("resize", h)
+    return () => window.removeEventListener("resize", h)
+  }, [])
+  return mobile
+}
 import { supabase } from "../lib/supabase"
 
 // ─── Helpers ─────────────────────────────────────────────
@@ -528,37 +538,79 @@ const PaymentsPage = ({ providers, setProviders, showToast }) => {
 
 // ─── SIDEBAR ─────────────────────────────────────────────
 const Sidebar = ({ active, setActive, onLogout, pendingCount }) => {
+  const mob = useIsMobile()
   const items = [
     { id:"overview", icon:"home", label:"Overview" },
-    { id:"providers", icon:"wifi", label:"WiFi Providers" },
+    { id:"providers", icon:"wifi", label:"Providers" },
     { id:"payments", icon:"dollar", label:"Payments", badge: pendingCount },
-    { id:"messages", icon:"send", label:"Message Logs" },
+    { id:"messages", icon:"send", label:"Logs" },
   ]
   return (
-    <div className="admin-sidebar" style={{ width:230, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"20px 14px", display:"flex", flexDirection:"column" }}>
-      <div className="admin-sidebar-logo" style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
-        <div style={{ width:34, height:34, borderRadius:9, background:`linear-gradient(135deg,${C.accent},${C.cyan||C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-          <Icon d={I.shield} size={17} color="#fff"/>
-        </div>
-        <div>
-          <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
-          <p style={{ fontSize:10, color:C.danger, fontWeight:700, letterSpacing:.5 }}>SUPER ADMIN</p>
-        </div>
-      </div>
-      <div className="admin-sidebar-divider" style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
-      <div className="admin-sidebar-nav" style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
+    <div style={{
+      width: mob ? "100%" : 230,
+      minHeight: mob ? "auto" : "100vh",
+      background: C.card,
+      borderRight: mob ? "none" : `1px solid ${C.border}`,
+      borderBottom: mob ? `1px solid ${C.border}` : "none",
+      padding: mob ? "8px 6px" : "20px 14px",
+      display: "flex",
+      flexDirection: mob ? "row" : "column",
+      alignItems: mob ? "center" : "stretch",
+      position: mob ? "sticky" : "relative",
+      top: mob ? 0 : "auto",
+      zIndex: mob ? 100 : "auto",
+      overflowX: mob ? "auto" : "visible",
+    }}>
+      {!mob && (
+        <>
+          <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:8 }}>
+            <div style={{ width:34, height:34, borderRadius:9, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+              <Icon d={I.shield} size={17} color="#fff"/>
+            </div>
+            <div>
+              <p style={{ fontSize:15, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+              <p style={{ fontSize:10, color:C.danger, fontWeight:700, letterSpacing:.5 }}>SUPER ADMIN</p>
+            </div>
+          </div>
+          <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
+        </>
+      )}
+      <div style={{ flex:1, display:"flex", flexDirection: mob ? "row" : "column", gap: mob ? 2 : 3 }}>
         {items.map(it => (
-          <button key={it.id} onClick={()=>setActive(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
-            <Icon d={I[it.icon]} size={17}/> <span className="admin-sidebar-label">{it.label}</span>
-            {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10 }}>{it.badge}</span>}
+          <button key={it.id} onClick={()=>setActive(it.id)} style={{
+            display:"flex", alignItems:"center", justifyContent: mob ? "center" : "flex-start",
+            gap:8, padding: mob ? "10px 14px" : "10px 12px",
+            borderRadius:10, border:"none", cursor:"pointer",
+            fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s",
+            background: active===it.id ? C.accentDim : "transparent",
+            color: active===it.id ? C.accent : C.textDim,
+            width: mob ? "auto" : "100%", flexShrink: mob ? 0 : 1,
+            position: "relative",
+          }}>
+            <Icon d={I[it.icon]} size={17}/>
+            {!mob && <span>{it.label}</span>}
+            {it.badge > 0 && (
+              <span style={{
+                position: mob ? "absolute" : "relative", top: mob ? 4 : "auto", right: mob ? 4 : "auto",
+                marginLeft: mob ? 0 : "auto",
+                background:C.danger, color:"#fff", fontSize:10, fontWeight:700, padding:"1px 5px", borderRadius:10
+              }}>{it.badge}</span>
+            )}
           </button>
         ))}
       </div>
-      <div className="admin-sidebar-logout" style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 12px", borderRadius:9, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font }}>
-          <Icon d={I.logout} size={16}/> Logout
+      {!mob && (
+        <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
+          <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 12px", borderRadius:9, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font }}>
+            <Icon d={I.logout} size={16}/> Logout
+          </button>
+        </div>
+      )}
+      {mob && (
+        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", justifyContent:"center", padding:"10px 14px", borderRadius:10, border:"none", background:"transparent", color:C.danger, cursor:"pointer", flexShrink:0 }}>
+          <Icon d={I.logout} size={17}/>
         </button>
-      </div>
+      )}
     </div>
   )
 }
@@ -689,12 +741,13 @@ export default function AdminPanel() {
     </>
   )
 
+  const mob = useIsMobile()
   return (
     <>
       <style>{globalCSS}</style>
-      <div className="admin-layout" style={{ display:"flex", minHeight:"100vh" }}>
+      <div style={{ display:"flex", flexDirection: mob ? "column" : "row", minHeight:"100vh" }}>
         <Sidebar active={active} setActive={setActive} onLogout={handleLogout} pendingCount={pendingPayments}/>
-        <main className="admin-main" style={{ flex:1, padding:32, overflowY:"auto" }}>
+        <main style={{ flex:1, padding: mob ? 14 : 32, overflowY:"auto" }}>
           {active==="overview" && <OverviewPage providers={providers} msgLogs={msgLogs}/>}
           {active==="providers" && <ProvidersPage providers={providers} setProviders={setProviders} showToast={showToast}/>}
           {active==="payments" && <PaymentsPage providers={providers} setProviders={setProviders} showToast={showToast}/>}

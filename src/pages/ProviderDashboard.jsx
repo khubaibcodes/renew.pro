@@ -1,4 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react"
+
+const useIsMobile = () => {
+  const [mobile, setMobile] = useState(window.innerWidth <= 768)
+  useEffect(() => {
+    const h = () => setMobile(window.innerWidth <= 768)
+    window.addEventListener("resize", h)
+    return () => window.removeEventListener("resize", h)
+  }, [])
+  return mobile
+}
 import { supabase } from "../lib/supabase"
 import { signIn, signUp, signOut, getProvider } from "../lib/auth"
 import { sendWhatsApp, templates } from "../lib/whatsapp"
@@ -1174,49 +1184,77 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
 
 // ─── SIDEBAR ─────────────────────────────────────────────
 const Sidebar = ({ active, setActive, provider, onLogout }) => {
+  const mob = useIsMobile()
   const items = [
     { id:"dashboard", icon:"dashboard", label:"Dashboard" },
     { id:"customers", icon:"users", label:"Customers" },
     { id:"packages", icon:"package", label:"Packages" },
-    { id:"notifications", icon:"bell", label:"Notifications" },
-    { id:"billing", icon:"dollar", label:"Billing & Plans" },
+    { id:"notifications", icon:"bell", label:"Alerts" },
+    { id:"billing", icon:"dollar", label:"Billing" },
     { id:"settings", icon:"settings", label:"Settings" },
   ]
   return (
-    <div className="prov-sidebar" style={{ width:240, minHeight:"100vh", background:C.card, borderRight:`1px solid ${C.border}`, padding:"24px 16px", display:"flex", flexDirection:"column" }}>
-      <div className="prov-sidebar-logo" style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
-        <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-          <Icon d={Icons.wifi} size={18} color="#fff"/>
+    <div style={{
+      width: mob ? "100%" : 240,
+      minHeight: mob ? "auto" : "100vh",
+      background: C.card,
+      borderRight: mob ? "none" : `1px solid ${C.border}`,
+      borderBottom: mob ? `1px solid ${C.border}` : "none",
+      padding: mob ? "8px 6px" : "24px 16px",
+      display: "flex",
+      flexDirection: mob ? "row" : "column",
+      alignItems: mob ? "center" : "stretch",
+      position: mob ? "sticky" : "relative",
+      top: mob ? 0 : "auto",
+      zIndex: mob ? 100 : "auto",
+      overflowX: mob ? "auto" : "visible",
+    }}>
+      {!mob && (
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 8px", marginBottom:36 }}>
+          <div style={{ width:36, height:36, borderRadius:10, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <Icon d={Icons.wifi} size={18} color="#fff"/>
+          </div>
+          <div>
+            <p style={{ fontSize:16, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+            <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
+          </div>
         </div>
-        <div>
-          <p style={{ fontSize:16, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
-          <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
-        </div>
-      </div>
-      <div className="prov-sidebar-nav" style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
+      )}
+      <div style={{ flex:1, display:"flex", flexDirection: mob ? "row" : "column", gap: mob ? 2 : 4, overflowX: mob ? "auto" : "visible" }}>
         {items.map(item => (
           <button key={item.id} onClick={() => setActive(item.id)} style={{
-            display:"flex", alignItems:"center", gap:12, padding:"11px 14px",
-            borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500,
-            fontFamily:font, transition:"all 0.2s", textAlign:"left",
+            display:"flex", alignItems:"center", justifyContent: mob ? "center" : "flex-start",
+            gap:10, padding: mob ? "10px 14px" : "11px 14px",
+            borderRadius:12, border:"none", cursor:"pointer",
+            fontSize: mob ? 13 : 14, fontWeight:500,
+            fontFamily:font, transition:"all 0.2s",
             background: active === item.id ? C.accentDim : "transparent",
             color: active === item.id ? C.accent : C.textDim,
+            width: mob ? "auto" : "100%", flexShrink: mob ? 0 : 1,
           }}>
-            <Icon d={Icons[item.icon]} size={18}/><span className="prov-sidebar-label">{item.label}</span>
+            <Icon d={Icons[item.icon]} size={18}/>
+            {!mob && item.label}
           </button>
         ))}
       </div>
-      <div className="prov-sidebar-footer" style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
-        {provider && (
-          <div className="prov-sidebar-info" style={{ padding:"8px 8px 12px", marginBottom:8 }}>
-            <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
-            <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
-          </div>
-        )}
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
-          <Icon d={Icons.logout} size={18}/><span className="prov-sidebar-label">Logout</span>
+      {!mob && (
+        <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
+          {provider && (
+            <div style={{ padding:"8px 8px 12px", marginBottom:8 }}>
+              <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
+              <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
+            </div>
+          )}
+          <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
+            <Icon d={Icons.logout} size={18}/>Logout
+          </button>
+        </div>
+      )}
+      {mob && (
+        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", justifyContent:"center", padding:"10px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", flexShrink:0 }}>
+          <Icon d={Icons.logout} size={18}/>
         </button>
-      </div>
+      )}
     </div>
   )
 }
@@ -1360,12 +1398,13 @@ export default function ProviderDashboard() {
     </>
   )
 
+  const mob = useIsMobile()
   return (
     <>
       <style>{globalStyles}</style>
-      <div className="prov-layout" style={{ display:"flex", minHeight:"100vh" }}>
+      <div style={{ display:"flex", flexDirection: mob ? "column" : "row", minHeight:"100vh" }}>
         <Sidebar active={active} setActive={setActive} provider={provider} onLogout={handleLogout}/>
-        <main className="prov-main" style={{ flex:1, padding:32, overflowY:"auto" }}>
+        <main style={{ flex:1, padding: mob ? 14 : 32, overflowY:"auto" }}>
           {active === "dashboard" && <DashboardPage customers={customers} logs={logs} provider={provider}/>}
           {active === "customers" && <CustomersPage customers={customers} setCustomers={setCustomers} provider={provider} packages={packages} showToast={showToast}/>}
           {active === "packages" && <PackagesPage packages={packages} setPackages={setPackages} provider={provider} showToast={showToast}/>}
