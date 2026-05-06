@@ -57,10 +57,18 @@ const globalCSS = `
   .a-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:499}
   .a-overlay.open{display:block}
   .a-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:54px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .a-content{margin-left:0!important;padding:68px 14px 14px;min-width:0;min-height:100vh;width:100%}
-  .a-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
-  .a-two-col{display:grid;grid-template-columns:1fr;gap:14px}
-  table{width:100%;border-collapse:collapse}
+  .a-content{margin-left:0!important;padding:68px 12px 20px;min-width:0;min-height:100vh;width:100%}
+  .a-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  .a-two-col{display:grid;grid-template-columns:1fr;gap:12px}
+  .a-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;min-width:600px}
+  .a-page-header{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+  .a-filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .a-filter-btn{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:${font};white-space:nowrap}
+  @media(min-width:600px){
+    .a-grid{grid-template-columns:repeat(3,1fr);gap:12px}
+    .a-page-header{flex-direction:row;justify-content:space-between;align-items:flex-start}
+  }
   @media(min-width:1100px){
     .a-drawer{transform:translateX(0)!important}
     .a-topbar{display:none!important}
@@ -76,14 +84,14 @@ const Badge = ({ children, color=C.accent }) => (
 )
 
 const Stat = ({ title, value, sub, icon, color }) => (
-  <div className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"18px 22px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
-    <div>
-      <p style={{ fontSize:11, color:C.textMuted, fontWeight:600, letterSpacing:.8, textTransform:"uppercase", marginBottom:6 }}>{title}</p>
-      <p style={{ fontSize:28, fontWeight:800, color, fontFamily:mono, lineHeight:1 }}>{value}</p>
-      {sub && <p style={{ fontSize:11, color:C.textDim, marginTop:5 }}>{sub}</p>}
+  <div className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+    <div style={{ minWidth:0, flex:1 }}>
+      <p style={{ fontSize:10, color:C.textMuted, fontWeight:600, letterSpacing:.8, textTransform:"uppercase", marginBottom:5 }}>{title}</p>
+      <p style={{ fontSize:22, fontWeight:800, color, fontFamily:mono, lineHeight:1, wordBreak:"break-all" }}>{value}</p>
+      {sub && <p style={{ fontSize:10, color:C.textDim, marginTop:4 }}>{sub}</p>}
     </div>
-    <div style={{ width:40, height:40, borderRadius:10, background:color+"12", display:"flex", alignItems:"center", justifyContent:"center" }}>
-      <Icon d={I[icon]} size={20} color={color}/>
+    <div style={{ width:36, height:36, borderRadius:9, background:color+"12", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, marginLeft:8 }}>
+      <Icon d={I[icon]} size={18} color={color}/>
     </div>
   </div>
 )
@@ -202,24 +210,24 @@ const ProvidersPage = ({ providers, setProviders, showToast }) => {
 
   return (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+      <div className="a-page-header">
         <div>
           <p style={{ fontSize:12, color:C.danger, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:2 }}>Admin</p>
           <h2 style={{ fontSize:26, fontWeight:900 }}>WiFi Providers</h2>
           <p style={{ color:C.textMuted, fontSize:13, marginTop:2 }}>{providers.length} registered providers</p>
         </div>
       </div>
-      <div style={{ display:"flex", gap:10, marginBottom:18, flexWrap:"wrap" }}>
-        <div style={{ flex:1, minWidth:200 }}><Input value={search} onChange={setSearch} placeholder="Search name, owner, city..." icon="search"/></div>
-        <div style={{ display:"flex", gap:5 }}>
+      <div className="a-filter-row">
+        <div style={{ flex:1, minWidth:180 }}><Input value={search} onChange={setSearch} placeholder="Search name, owner, city..." icon="search"/></div>
+        <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
           {[{v:"all",l:"All"},{v:"active",l:"Active"},{v:"trial",l:"Trial"},{v:"expired",l:"Expired"},{v:"cancelled",l:"Cancelled"}].map(f => (
-            <button key={f.v} onClick={()=>setFilter(f.v)} style={{ padding:"7px 14px", borderRadius:9, border:`1.5px solid ${filter===f.v?C.accent:C.border}`, background:filter===f.v?C.accentDim:"transparent", color:filter===f.v?C.accent:C.textDim, fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:font }}>{f.l}</button>
+            <button key={f.v} onClick={()=>setFilter(f.v)} className="a-filter-btn" style={{ border:`1.5px solid ${filter===f.v?C.accent:C.border}`, background:filter===f.v?C.accentDim:"transparent", color:filter===f.v?C.accent:C.textDim }}>{f.l}</button>
           ))}
         </div>
       </div>
       <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, overflow:"hidden" }}>
-        <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", borderCollapse:"collapse" }}>
+        <div className="a-table-wrap">
+          <table>
             <thead>
               <tr style={{ borderBottom:`1px solid ${C.border}` }}>
                 {["Provider","Owner","City","Plan","Clients","Revenue","Status","Joined","Actions"].map(h => (
@@ -284,8 +292,8 @@ const ProvidersPage = ({ providers, setProviders, showToast }) => {
       </div>
 
       {selected && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.75)", backdropFilter:"blur(8px)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }} onClick={()=>setSelected(null)}>
-          <div onClick={e=>e.stopPropagation()} className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:18, padding:28, width:"90%", maxWidth:520 }}>
+        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.75)", backdropFilter:"blur(8px)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000 }} onClick={()=>setSelected(null)}>
+          <div onClick={e=>e.stopPropagation()} className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:"18px 18px 0 0", padding:"24px 20px 32px", width:"100%", maxWidth:520, maxHeight:"90vh", overflowY:"auto" }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:22 }}>
               <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                 <div style={{ width:44, height:44, borderRadius:12, background:C.accentDim, display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -334,7 +342,8 @@ const MessageLogsPage = ({ msgLogs }) => (
       <p style={{ color:C.textMuted, fontSize:13, marginTop:2 }}>All WhatsApp messages across providers</p>
     </div>
     <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, overflow:"hidden" }}>
-      <table style={{ width:"100%", borderCollapse:"collapse" }}>
+      <div className="a-table-wrap">
+      <table>
         <thead>
           <tr style={{ borderBottom:`1px solid ${C.border}` }}>
             {["Provider","Customer","Type","Status","Date"].map(h => (
@@ -358,6 +367,7 @@ const MessageLogsPage = ({ msgLogs }) => (
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   </div>
 )
@@ -498,7 +508,8 @@ const PaymentsPage = ({ providers, setProviders, showToast }) => {
         <div>
           <h3 style={{ fontSize:15, fontWeight:700, color:C.textDim, marginBottom:14 }}>History</h3>
           <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, overflow:"hidden" }}>
-            <table style={{ width:"100%", borderCollapse:"collapse" }}>
+            <div className="a-table-wrap">
+            <table>
               <thead>
                 <tr style={{ borderBottom:`1px solid ${C.border}` }}>
                   {["Provider","Plan","Amount","TXN ID","Status","Date"].map(h => (
@@ -521,6 +532,7 @@ const PaymentsPage = ({ providers, setProviders, showToast }) => {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

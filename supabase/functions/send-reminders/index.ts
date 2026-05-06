@@ -46,22 +46,22 @@ const formatDate = (d: string) =>
 
 const templates = {
   reminder7: (customerName: string, providerName: string, pkg: string, exp: string, providerPhone: string) =>
-    `Assalam o Alaikum *${customerName}* bhai! 👋\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* WiFi package *7 din* mein expire ho raha hai.\n\n📅 Expiry: *${exp}*\n\nRenew karne ke liye rabta karein:\n📞 ${providerPhone}\n\nShukriya! 🙏`,
+    `Assalam o Alaikum Dear *${customerName}*! 👋\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* WiFi package *7 din* mein expire ho raha hai.\n\n📅 Expiry: *${exp}*\n\nRenew karne ke liye rabta karein:\n📞 ${providerPhone}\n\nShukriya! 🙏`,
 
   reminder3: (customerName: string, providerName: string, pkg: string, exp: string, providerPhone: string) =>
-    `⚠️ *${customerName}* bhai!\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package sirf *3 din* mein expire ho raha hai.\n\n📅 Expiry: *${exp}*\n\nAbhi renew karwayein:\n📞 ${providerPhone}`,
+    `⚠️ Dear *${customerName}*!\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package sirf *3 din* mein expire ho raha hai.\n\n📅 Expiry: *${exp}*\n\nAbhi renew karwayein:\n📞 ${providerPhone}`,
 
   reminder1: (customerName: string, providerName: string, pkg: string, exp: string, providerPhone: string) =>
-    `🔔 *${customerName}* bhai!\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package *kal expire* ho raha hai.\n\n📅 Expiry: *${exp}*\n\nAaj hi renew karwayein:\n📞 ${providerPhone}`,
+    `🔔 Dear *${customerName}*!\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package *kal expire* ho raha hai.\n\n📅 Expiry: *${exp}*\n\nAaj hi renew karwayein:\n📞 ${providerPhone}`,
 
   expiryToday: (customerName: string, providerName: string, pkg: string, providerPhone: string) =>
-    `🔴 *${customerName}* bhai!\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package *aaj expire* ho raha hai.\n\nService jaari rakhne ke liye turant rabta karein:\n📞 ${providerPhone}`,
+    `🔴 Dear *${customerName}*!\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package *aaj expire* ho raha hai.\n\nService jaari rakhne ke liye turant rabta karein:\n📞 ${providerPhone}`,
 
   overdue: (customerName: string, providerName: string, pkg: string, days: number, providerPhone: string) =>
-    `❌ *${customerName}* bhai\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package *${days} din* pehle expire ho gaya hai.\n\nAbhi payment karein warna service suspend ho jayegi.\n📞 ${providerPhone}`,
+    `❌ Dear *${customerName}*\n\n*${providerName}* ki taraf se:\n\nAapka *${pkg}* package *${days} din* pehle expire ho gaya hai.\n\nAbhi payment karein warna service suspend ho jayegi.\n📞 ${providerPhone}`,
 
   suspended: (customerName: string, providerName: string, providerPhone: string) =>
-    `🚫 *${customerName}* bhai\n\n*${providerName}* ki taraf se:\n\nAapki WiFi service *suspend* kar di gayi hai payment na hone ki wajah se.\n\nDobara connect karne ke liye payment karein:\n📞 ${providerPhone}`,
+    `🚫 Dear *${customerName}*\n\n*${providerName}* ki taraf se:\n\nAapki WiFi service *suspend* kar di gayi hai payment na hone ki wajah se.\n\nDobara connect karne ke liye payment karein:\n📞 ${providerPhone}`,
 }
 
 Deno.serve(async (_req) => {

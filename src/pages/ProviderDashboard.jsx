@@ -71,11 +71,25 @@ const globalStyles = `
   .p-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:499}
   .p-overlay.open{display:block}
   .p-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:54px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .p-content{margin-left:0!important;padding:68px 14px 14px;min-width:0;min-height:100vh;width:100%}
-  .p-stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
-  .p-two-col{display:grid;grid-template-columns:1fr;gap:14px}
-  .two-col-grid{display:grid;grid-template-columns:1fr;gap:14px}
-  table{width:100%;border-collapse:collapse}
+  .p-content{margin-left:0!important;padding:68px 12px 20px;min-width:0;min-height:100vh;width:100%}
+  .p-stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  .p-two-col{display:grid;grid-template-columns:1fr;gap:12px}
+  .two-col-grid{display:grid;grid-template-columns:1fr;gap:12px}
+  .p-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;min-width:580px}
+  .p-page-header{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+  .p-filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .p-filter-btn{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:${font};white-space:nowrap}
+  .p-action-row{display:flex;gap:8px;flex-wrap:wrap}
+  .p-settings-grid{display:grid;grid-template-columns:1fr;gap:20px;max-width:800px}
+  @media(min-width:600px){
+    .p-stat-grid{grid-template-columns:repeat(2,1fr);gap:14px}
+    .p-page-header{flex-direction:row;justify-content:space-between;align-items:flex-start}
+    .p-settings-grid{grid-template-columns:1fr 1fr}
+  }
+  @media(min-width:900px){
+    .p-stat-grid{grid-template-columns:repeat(4,1fr);gap:16px}
+  }
   @media(min-width:1100px){
     .p-drawer{transform:translateX(0)!important}
     .p-topbar{display:none!important}
@@ -146,26 +160,26 @@ const Select = ({ label, value, onChange, options }) => (
 
 const StatCard = ({ title, value, subtitle, icon, color }) => (
   <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16,
-    padding:"20px 24px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
-    <div>
-      <p style={{ fontSize:13, color:C.textMuted, fontWeight:500, marginBottom:8, textTransform:"uppercase", letterSpacing:0.5 }}>{title}</p>
-      <p style={{ fontSize:32, fontWeight:700, color, lineHeight:1, fontFamily:fontMono }}>{value}</p>
-      {subtitle && <p style={{ fontSize:12, color:C.textDim, marginTop:6 }}>{subtitle}</p>}
+    padding:"16px 18px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+    <div style={{ minWidth:0, flex:1 }}>
+      <p style={{ fontSize:11, color:C.textMuted, fontWeight:600, marginBottom:6, textTransform:"uppercase", letterSpacing:0.5 }}>{title}</p>
+      <p style={{ fontSize:24, fontWeight:700, color, lineHeight:1, fontFamily:fontMono, wordBreak:"break-all" }}>{value}</p>
+      {subtitle && <p style={{ fontSize:11, color:C.textDim, marginTop:5 }}>{subtitle}</p>}
     </div>
-    <div style={{ width:44, height:44, borderRadius:12, background:color+"15", display:"flex", alignItems:"center", justifyContent:"center" }}>
-      <Icon d={Icons[icon]} size={22} color={color}/>
+    <div style={{ width:38, height:38, borderRadius:10, background:color+"15", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, marginLeft:8 }}>
+      <Icon d={Icons[icon]} size={19} color={color}/>
     </div>
   </div>
 )
 
 const Modal = ({ title, children, onClose, wide }) => (
   <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", backdropFilter:"blur(8px)",
-    display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }} onClick={onClose}>
+    display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, padding:"0 0 0 0" }} onClick={onClose}>
     <div onClick={e => e.stopPropagation()} className="fade-in"
-      style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:20,
-        padding:32, width:"90%", maxWidth: wide ? 700 : 500, maxHeight:"85vh", overflowY:"auto" }}>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
-        <h3 style={{ fontSize:20, fontWeight:700 }}>{title}</h3>
+      style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:"20px 20px 0 0",
+        padding:"24px 20px 32px", width:"100%", maxWidth: wide ? 700 : 520, maxHeight:"90vh", overflowY:"auto" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+        <h3 style={{ fontSize:18, fontWeight:700 }}>{title}</h3>
         <button onClick={onClose} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer" }}>
           <Icon d={Icons.x} size={20}/>
         </button>
@@ -532,26 +546,25 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
 
   return (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+      <div className="p-page-header">
         <div>
           <h2 style={{ fontSize:26, fontWeight:800 }}>Customers</h2>
-          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>{customers.length} / {planLimits[provider.plan] || 10} customers ({provider.plan} plan)</p>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>{customers.length} / {planLimits[provider.plan] || 10} ({provider.plan} plan)</p>
         </div>
-        <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-          <Button onClick={handleExport} variant="ghost" icon="upload" small>Export CSV</Button>
-          <Button onClick={() => setShowImport(true)} variant="ghost" icon="upload" small>Import CSV</Button>
-          <Button onClick={() => setShowAdd(true)} icon="plus">Add Customer</Button>
+        <div className="p-action-row">
+          <Button onClick={handleExport} variant="ghost" icon="upload" small>Export</Button>
+          <Button onClick={() => setShowImport(true)} variant="ghost" icon="upload" small>Import</Button>
+          <Button onClick={() => setShowAdd(true)} icon="plus" small>Add Customer</Button>
         </div>
       </div>
 
-      <div style={{ display:"flex", gap:10, marginBottom:12, flexWrap:"wrap" }}>
-        <div style={{ flex:1, minWidth:200 }}>
+      <div className="p-filter-row">
+        <div style={{ flex:1, minWidth:160 }}>
           <Input value={search} onChange={setSearch} placeholder="Search name or phone..." icon="search"/>
         </div>
-        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
           {[{v:"all",l:"All"},{v:"active",l:"Active"},{v:"suspended",l:"Suspended"},{v:"expiring",l:"Expiring"},{v:"unpaid",l:"Unpaid"}].map(f => (
-            <button key={f.v} onClick={() => setFilter(f.v)} style={{
-              padding:"8px 16px", borderRadius:10, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:font,
+            <button key={f.v} onClick={() => setFilter(f.v)} className="p-filter-btn" style={{
               border:`1.5px solid ${filter===f.v ? C.accent : C.border}`,
               background: filter===f.v ? C.accentDim : "transparent",
               color: filter===f.v ? C.accent : C.textDim,
@@ -572,8 +585,8 @@ const CustomersPage = ({ customers, setCustomers, provider, packages, showToast 
       )}
 
       <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
-        <div style={{ overflowX:"auto" }}>
-        <table style={{ width:"100%", borderCollapse:"collapse" }}>
+        <div className="p-table-wrap">
+        <table>
           <thead>
             <tr style={{ borderBottom:`1px solid ${C.border}` }}>
               <th style={{ padding:"12px 16px" }}>
@@ -796,12 +809,12 @@ const PackagesPage = ({ packages, setPackages, provider, showToast }) => {
 
   return (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+      <div className="p-page-header">
         <div>
           <h2 style={{ fontSize:26, fontWeight:800 }}>Packages</h2>
           <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Apne WiFi plans manage karein</p>
         </div>
-        <Button onClick={() => setShowAdd(true)} icon="plus">Add Package</Button>
+        <Button onClick={() => setShowAdd(true)} icon="plus" small>Add Package</Button>
       </div>
 
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px,1fr))", gap:16 }}>
@@ -908,12 +921,12 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
 
   return (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+      <div className="p-page-header">
         <div>
           <h2 style={{ fontSize:26, fontWeight:800 }}>Notifications</h2>
           <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>WhatsApp message history</p>
         </div>
-        <Button onClick={handleSendAll} icon="send" loading={sending}>Run Auto Reminders</Button>
+        <Button onClick={handleSendAll} icon="send" small loading={sending}>Run Auto Reminders</Button>
       </div>
 
       <div style={{ marginBottom:16 }}>
@@ -921,7 +934,8 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
       </div>
 
       <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, overflow:"hidden" }}>
-        <table style={{ width:"100%", borderCollapse:"collapse" }}>
+        <div className="p-table-wrap">
+        <table>
           <thead>
             <tr style={{ borderBottom:`1px solid ${C.border}` }}>
               {["Customer","Phone","Type","Status","Date"].map(h => (
@@ -945,6 +959,7 @@ const NotificationsPage = ({ logs, customers, provider, showToast, refreshLogs }
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   )
@@ -1010,7 +1025,7 @@ const BillingPage = ({ provider, setProvider, showToast }) => {
         <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Apna plan upgrade karein</p>
       </div>
 
-      <div style={{ background:C.card, border:`1px solid ${C.accent}30`, borderRadius:16, padding:20, marginBottom:28, display:"flex", alignItems:"center", gap:14 }}>
+      <div style={{ background:C.card, border:`1px solid ${C.accent}30`, borderRadius:16, padding:20, marginBottom:28, display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
         <div style={{ width:44, height:44, borderRadius:12, background:C.accentDim, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <Icon d={Icons.zap} size={22} color={C.accent}/>
         </div>
@@ -1086,7 +1101,8 @@ const BillingPage = ({ provider, setProvider, showToast }) => {
         <div style={{ marginTop:32 }}>
           <h3 style={{ fontSize:16, fontWeight:700, marginBottom:14 }}>Payment History</h3>
           <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, overflow:"hidden" }}>
-            <table style={{ width:"100%", borderCollapse:"collapse" }}>
+            <div className="p-table-wrap">
+            <table>
               <thead>
                 <tr style={{ borderBottom:`1px solid ${C.border}` }}>
                   {["Plan","Amount","TXN ID","Status","Date"].map(h => (
@@ -1106,6 +1122,7 @@ const BillingPage = ({ provider, setProvider, showToast }) => {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -1145,7 +1162,7 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
         <h2 style={{ fontSize:26, fontWeight:800 }}>Settings</h2>
         <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Business info & WhatsApp test</p>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:24, maxWidth:800 }}>
+      <div className="p-settings-grid">
         <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
           <h3 style={{ fontSize:16, fontWeight:700, marginBottom:20, display:"flex", alignItems:"center", gap:8 }}>
             <Icon d={Icons.settings} size={18} color={C.blue}/> Business Info
