@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react"
 import { supabase } from "../lib/supabase"
+import { C, font, mono } from "../styles/theme"
 
 // ─── Helpers ─────────────────────────────────────────────
 const formatDate = (d) => d ? new Date(d).toLocaleDateString("en-PK", { day:"numeric", month:"short", year:"numeric" }) : "—"
@@ -34,37 +35,29 @@ const I = {
 }
 
 // ─── Colors ──────────────────────────────────────────────
-const C = {
-  bg: "#0F1117", card: "#181D2A", cardHover: "#1E2436", border: "#252D40",
-  accent: "#3B82F6", accentDim: "rgba(59,130,246,0.12)", danger: "#F43F5E",
-  dangerDim: "rgba(244,63,94,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
-  blue: "#6366F1", blueDim: "rgba(99,102,241,0.12)", purple: "#3B82F6",
-  purpleDim: "rgba(59,130,246,0.12)", cyan: "#06B6D4", cyanDim: "rgba(6,182,212,0.12)",
-  text: "#F1F5F9", textDim: "#94A3B8", textMuted: "#64748B", gold: "#F59E0B",
-}
-const font = "'Outfit', sans-serif"
-const mono = "'JetBrains Mono', monospace"
-
 const globalCSS = `
   *{margin:0;padding:0;box-sizing:border-box}
-  body{background:${C.bg};color:${C.text};font-family:${font}}
-  ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:${C.bg}}::-webkit-scrollbar-thumb{background:${C.border};border-radius:3px}
+  body{color:${C.text};font-family:${font}}
+  h1,h2,h3{letter-spacing:-0.04em}
   input,select,textarea{font-family:${font}}
-  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-  .fu{animation:fadeUp .45s ease forwards;opacity:0}
-  .a-drawer{position:fixed;top:0;left:0;bottom:0;width:260px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:20px 14px;transition:transform .3s ease;transform:translateX(-260px)}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .fu{animation:fadeUp .35s ease forwards}
+  .a-drawer{position:fixed;top:0;left:0;bottom:0;width:248px;background:rgba(17,23,34,0.94);backdrop-filter:blur(18px);border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:22px 14px;transition:transform .3s ease;transform:translateX(-248px)}
   .a-drawer.open{transform:translateX(0)}
-  .a-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:499}
+  .a-overlay{display:none;position:fixed;inset:0;background:rgba(4,6,10,0.62);z-index:499}
   .a-overlay.open{display:block}
-  .a-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:54px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .a-content{margin-left:0!important;padding:68px 12px 20px;min-width:0;min-height:100vh;width:100%}
-  .a-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  .a-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:58px;background:rgba(17,23,34,0.9);backdrop-filter:blur(16px);border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
+  .a-content{margin-left:0!important;padding:78px 14px 28px;min-width:0;min-height:100vh;width:100%}
+  .a-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:18px}
   .a-two-col{display:grid;grid-template-columns:1fr;gap:12px}
   .a-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   table{width:100%;border-collapse:collapse;min-width:600px}
-  .a-page-header{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+  thead th{background:${C.card}}
+  .a-page-header{display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
+  .a-page-header h2{font-size:28px;font-weight:800}
   .a-filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
-  .a-filter-btn{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:${font};white-space:nowrap}
+  .a-filter-btn{padding:7px 12px;border-radius:999px;font-size:12px;font-weight:650;cursor:pointer;font-family:${font};white-space:nowrap}
+  .nav-btn{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;border:none;cursor:pointer;font-size:13px;font-weight:560;font-family:${font};text-align:left;width:100%;transition:background .15s,color .15s}
   @media(min-width:600px){
     .a-grid{grid-template-columns:repeat(3,1fr);gap:12px}
     .a-page-header{flex-direction:row;justify-content:space-between;align-items:flex-start}
@@ -72,25 +65,31 @@ const globalCSS = `
   @media(min-width:1100px){
     .a-drawer{transform:translateX(0)!important}
     .a-topbar{display:none!important}
-    .a-content{margin-left:260px!important;padding:32px!important;width:auto}
-    .a-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px}
-    .a-two-col{grid-template-columns:1.4fr 1fr;gap:18px}
+    .a-content{margin-left:248px!important;padding:36px!important;width:auto}
+    .a-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+    .a-two-col{grid-template-columns:1.4fr 1fr;gap:14px}
   }
 `
 
 // ─── Components ──────────────────────────────────────────
 const Badge = ({ children, color=C.accent }) => (
-  <span style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 10px", borderRadius:20, fontSize:11, fontWeight:700, letterSpacing:.4, color, background:color+"18", textTransform:"uppercase" }}>{children}</span>
+  <span style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"4px 10px", borderRadius:999, fontSize:11, fontWeight:700, letterSpacing:.4, color, background:color+"22", border:`1px solid ${color}33`, textTransform:"uppercase" }}>{children}</span>
+)
+
+const Mark = ({ size=34, icon="shield" }) => (
+  <div style={{ width:size, height:size, borderRadius:size>40?16:12, background:"linear-gradient(160deg,#3DDC97,#147A62)", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 8px 24px rgba(61,220,151,0.22)", flexShrink:0 }}>
+    <Icon d={I[icon]} size={size*0.46} color="#062117"/>
+  </div>
 )
 
 const Stat = ({ title, value, sub, icon, color }) => (
-  <div className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+  <div className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:18, padding:"16px", display:"flex", justifyContent:"space-between", alignItems:"flex-start", boxShadow:`inset 0 1px 0 ${color}55` }}>
     <div style={{ minWidth:0, flex:1 }}>
-      <p style={{ fontSize:10, color:C.textMuted, fontWeight:600, letterSpacing:.8, textTransform:"uppercase", marginBottom:5 }}>{title}</p>
-      <p style={{ fontSize:22, fontWeight:800, color, fontFamily:mono, lineHeight:1, wordBreak:"break-all" }}>{value}</p>
-      {sub && <p style={{ fontSize:10, color:C.textDim, marginTop:4 }}>{sub}</p>}
+      <p style={{ fontSize:11, color:C.textMuted, fontWeight:650, letterSpacing:.8, textTransform:"uppercase", marginBottom:8 }}>{title}</p>
+      <p style={{ fontSize:24, fontWeight:750, color, fontFamily:mono, lineHeight:1, wordBreak:"break-word", letterSpacing:"-0.04em" }}>{value}</p>
+      {sub && <p style={{ fontSize:12, color:C.textDim, marginTop:7 }}>{sub}</p>}
     </div>
-    <div style={{ width:36, height:36, borderRadius:9, background:color+"12", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, marginLeft:8 }}>
+    <div style={{ width:36, height:36, borderRadius:12, background:color+"1f", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, marginLeft:8 }}>
       <Icon d={I[icon]} size={18} color={color}/>
     </div>
   </div>
@@ -148,8 +147,8 @@ const OverviewPage = ({ providers, msgLogs }) => {
   return (
     <div>
       <div style={{ marginBottom:28 }}>
-        <p style={{ fontSize:12, color:C.danger, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:4 }}>Admin Dashboard</p>
-        <h2 style={{ fontSize:28, fontWeight:900, letterSpacing:-.5 }}>System Overview</h2>
+        <p style={{ fontSize:12, color:C.accent, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:6 }}>Control room</p>
+        <h2 style={{ fontSize:32, fontWeight:800 }}>Every ISP on RenewPro</h2>
         <p style={{ color:C.textMuted, fontSize:13, marginTop:4 }}>{new Date().toLocaleDateString("en-PK", { weekday:"long", day:"numeric", month:"long", year:"numeric" })}</p>
       </div>
       <div className="a-grid">
@@ -212,8 +211,8 @@ const ProvidersPage = ({ providers, setProviders, showToast }) => {
     <div>
       <div className="a-page-header">
         <div>
-          <p style={{ fontSize:12, color:C.danger, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:2 }}>Admin</p>
-          <h2 style={{ fontSize:26, fontWeight:900 }}>WiFi Providers</h2>
+          <p style={{ fontSize:12, color:C.accent, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", marginBottom:4 }}>Accounts</p>
+          <h2 style={{ fontSize:28, fontWeight:800 }}>WiFi providers</h2>
           <p style={{ color:C.textMuted, fontSize:13, marginTop:2 }}>{providers.length} registered providers</p>
         </div>
       </div>
@@ -292,8 +291,8 @@ const ProvidersPage = ({ providers, setProviders, showToast }) => {
       </div>
 
       {selected && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.75)", backdropFilter:"blur(8px)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000 }} onClick={()=>setSelected(null)}>
-          <div onClick={e=>e.stopPropagation()} className="fu" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:"18px 18px 0 0", padding:"24px 20px 32px", width:"100%", maxWidth:520, maxHeight:"90vh", overflowY:"auto" }}>
+        <div className="rp-modal" style={{ position:"fixed", inset:0, background:"rgba(4,6,10,0.72)", backdropFilter:"blur(10px)", display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000 }} onClick={()=>setSelected(null)}>
+          <div onClick={e=>e.stopPropagation()} className="fu rp-modal-panel" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:"22px 22px 0 0", padding:"24px 20px 32px", width:"100%", maxWidth:520, maxHeight:"90vh", overflowY:"auto" }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:22 }}>
               <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                 <div style={{ width:44, height:44, borderRadius:12, background:C.accentDim, display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -557,43 +556,37 @@ const Sidebar = ({ active, setActive, onLogout, pendingCount, open, setOpen }) =
           <Icon d="M3 12h18 M3 6h18 M3 18h18" size={22}/>
         </button>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <div style={{ width:28, height:28, borderRadius:7, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={I.shield} size={13} color="#fff"/>
-          </div>
-          <p style={{ fontSize:15, fontWeight:800, color:C.text }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+          <Mark size={28}/>
+          <p className="wordmark" style={{ fontSize:16 }}>Renew<span>Pro</span></p>
         </div>
-        {pendingCount > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:10 }}>{pendingCount}</span>}
+        {pendingCount > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"2px 8px", borderRadius:999 }}>{pendingCount}</span>}
       </div>
 
-      {/* Overlay — only visible on mobile when drawer open */}
       <div className={`a-overlay${open?" open":""}`} onClick={()=>setOpen(false)}/>
 
-      {/* Drawer — always in DOM, CSS controls transform */}
       <div className={`a-drawer${open?" open":""}`}>
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 4px", marginBottom:8 }}>
-          <div style={{ width:32, height:32, borderRadius:8, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={I.shield} size={16} color="#fff"/>
-          </div>
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"4px 6px 2px" }}>
+          <Mark size={34}/>
           <div>
-            <p style={{ fontSize:14, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
-            <p style={{ fontSize:10, color:C.danger, fontWeight:700, letterSpacing:.5 }}>SUPER ADMIN</p>
+            <p className="wordmark">Renew<span>Pro</span></p>
+            <p className="wordmark-sub">Control room</p>
           </div>
-          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted, display:"flex" }}>
+          <button className="drawer-close" onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted, display:"flex" }}>
             <Icon d={I.x} size={18}/>
           </button>
         </div>
-        <div style={{ width:"100%", height:1, background:C.border, margin:"12px 0 16px" }}/>
-        <div style={{ flex:1, display:"flex", flexDirection:"column", gap:3 }}>
+        <div style={{ width:"100%", height:1, background:C.border, margin:"16px 0" }}/>
+        <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
           {items.map(it => (
-            <button key={it.id} onClick={()=>nav(it.id)} style={{ display:"flex", alignItems:"center", gap:10, padding:"11px 12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font, transition:"all .2s", textAlign:"left", background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, width:"100%" }}>
+            <button key={it.id} onClick={()=>nav(it.id)} className="nav-btn" style={{ background:active===it.id?C.accentDim:"transparent", color:active===it.id?C.accent:C.textDim, boxShadow:active===it.id?`inset 3px 0 0 ${C.accent}`:"none" }}>
               <Icon d={I[it.icon]} size={17}/> {it.label}
-              {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10 }}>{it.badge}</span>}
+              {it.badge > 0 && <span style={{ marginLeft:"auto", background:C.danger, color:"#fff", fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:999 }}>{it.badge}</span>}
             </button>
           ))}
         </div>
         <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
-          <button onClick={()=>{ onLogout(); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"9px 12px", borderRadius:9, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:13, fontWeight:500, fontFamily:font }}>
-            <Icon d={I.logout} size={16}/> Logout
+          <button onClick={()=>{ onLogout(); setOpen(false) }} className="nav-btn" style={{ color:C.danger }}>
+            <Icon d={I.logout} size={16}/> Log out
           </button>
         </div>
       </div>
@@ -611,6 +604,7 @@ const AdminLogin = ({ onLogin }) => {
   const handleLogin = async () => {
     setError(""); setLoading(true)
     try {
+      if (!email || !password) throw new Error("Enter your email and password")
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
       // Check if admin
@@ -625,32 +619,56 @@ const AdminLogin = ({ onLogin }) => {
   }
 
   return (
-    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:C.bg }}>
-      <div style={{ width:"100%", maxWidth:380, padding:20 }}>
-        <div style={{ textAlign:"center", marginBottom:32 }}>
-          <div style={{ width:56, height:56, borderRadius:14, background:`linear-gradient(135deg,${C.danger},${C.warn})`, display:"inline-flex", alignItems:"center", justifyContent:"center", marginBottom:12 }}>
-            <Icon d={I.shield} size={28} color="#fff"/>
+    <div className="auth-screen">
+      <aside className="auth-aside">
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <Mark size={42}/>
+          <div>
+            <p className="wordmark" style={{ fontSize:20 }}>Renew<span>Pro</span></p>
+            <p className="wordmark-sub">Control room</p>
           </div>
-          <h1 style={{ fontSize:24, fontWeight:800 }}>Renew<span style={{color:C.danger}}>Pro</span></h1>
-          <p style={{ color:C.textMuted, fontSize:13, marginTop:4 }}>Super Admin Panel</p>
         </div>
-        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:18, padding:28, display:"flex", flexDirection:"column", gap:14 }}>
+        <div className="auth-pitch">
+          <p className="auth-kicker">Admin</p>
+          <h2>Every provider, payment, and reminder.</h2>
+          <p>Approve upgrades, watch message volume, and suspend an account without digging through tables.</p>
+          <ul className="auth-points">
+            <li><i/>Revenue and signups on one overview</li>
+            <li><i/>Pending JazzCash payments in a queue</li>
+            <li><i/>Message logs across every ISP</li>
+          </ul>
+        </div>
+        <p style={{ color:C.textMuted, fontSize:13 }}>Restricted to the admin account.</p>
+      </aside>
+      <main className="auth-main">
+        <div className="auth-card fade-in" style={{ display:"flex", flexDirection:"column", gap:14 }}>
+          <div className="auth-mobile-brand">
+            <Mark size={40}/>
+            <div>
+              <p className="wordmark">Renew<span>Pro</span></p>
+              <p className="wordmark-sub">Control room</p>
+            </div>
+          </div>
+          <div>
+            <p className="auth-kicker">Admin sign in</p>
+            <h1 style={{ fontSize:28, fontWeight:800, marginTop:4 }}>Open the control room</h1>
+          </div>
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>Email</label>
+            <label style={{ fontSize:13, fontWeight:600, color:C.textDim }}>Email</label>
             <Input value={email} onChange={setEmail} placeholder="admin@renewpro.pk"/>
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            <label style={{ fontSize:13, fontWeight:500, color:C.textDim }}>Password</label>
+            <label style={{ fontSize:13, fontWeight:600, color:C.textDim }}>Password</label>
             <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••"
-              style={{ width:"100%", padding:"9px 14px", background:C.bg, border:`1.5px solid ${C.border}`, borderRadius:9, color:C.text, fontSize:13, outline:"none" }}
+              style={{ width:"100%", padding:"11px 14px", background:C.bg, border:`1px solid ${C.border}`, borderRadius:12, color:C.text, fontSize:14, outline:"none" }}
               onFocus={e=>e.target.style.borderColor=C.accent} onBlur={e=>e.target.style.borderColor=C.border}/>
           </div>
-          {error && <p style={{ fontSize:13, color:C.danger, padding:"8px 12px", background:C.dangerDim, borderRadius:8 }}>{error}</p>}
-          <button onClick={handleLogin} disabled={loading} style={{ padding:"10px 0", borderRadius:9, border:"none", background:C.danger, color:"#fff", fontWeight:700, fontSize:14, cursor:loading?"not-allowed":"pointer", fontFamily:font, opacity:loading?0.7:1 }}>
-            {loading ? "Logging in..." : "Login as Admin →"}
+          {error && <p className="auth-error" style={{ color:C.danger, background:C.dangerDim }}>{error}</p>}
+          <button onClick={handleLogin} disabled={loading} style={{ padding:"12px 0", borderRadius:12, border:"none", background:C.accent, color:C.ink, fontWeight:750, fontSize:14, cursor:loading?"not-allowed":"pointer", fontFamily:font, opacity:loading?0.7:1, boxShadow:"0 8px 24px rgba(61,220,151,0.22)" }}>
+            {loading ? "Checking…" : "Enter control room"}
           </button>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
@@ -675,7 +693,7 @@ export default function AdminPanel() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) setUser(session.user)
       setLoading(false)
-    })
+    }).catch(() => setLoading(false))
   }, [])
 
   useEffect(() => {
@@ -716,8 +734,9 @@ export default function AdminPanel() {
   }
 
   if (loading) return (
-    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:C.bg }}>
-      <p style={{ color:C.textMuted }}>Loading...</p>
+    <div className="boot">
+      <div className="boot-mark"><Icon d={I.shield} size={24} color="#062117"/></div>
+      <p>Opening the control room</p>
     </div>
   )
 
