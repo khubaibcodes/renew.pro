@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { supabase } from "../lib/supabase"
 import { signIn, signUp, signOut, getProvider } from "../lib/auth"
 import { sendWhatsApp, templates } from "../lib/whatsapp"
+import { C, font, fontMono } from "../styles/theme"
 
 // ─── Helpers ─────────────────────────────────────────────
 const daysUntil = (dateStr) => {
@@ -46,84 +47,75 @@ const Icons = {
 }
 
 // ─── Colors ──────────────────────────────────────────────
-const C = {
-  bg: "#0F1117", card: "#181D2A", cardHover: "#1E2436", border: "#252D40",
-  accent: "#3B82F6", accentDim: "rgba(59,130,246,0.12)", danger: "#F43F5E",
-  dangerDim: "rgba(244,63,94,0.12)", warn: "#F59E0B", warnDim: "rgba(245,158,11,0.12)",
-  blue: "#6366F1", blueDim: "rgba(99,102,241,0.12)", text: "#F1F5F9",
-  textDim: "#94A3B8", textMuted: "#64748B", purple: "#3B82F6",
-  purpleDim: "rgba(59,130,246,0.12)",
-}
-const font = "'Outfit', sans-serif"
-const fontMono = "'JetBrains Mono', monospace"
-
 const globalStyles = `
   * { margin:0; padding:0; box-sizing:border-box; }
-  body { background:${C.bg}; color:${C.text}; font-family:${font}; }
-  ::-webkit-scrollbar { width:6px; }
-  ::-webkit-scrollbar-track { background:${C.bg}; }
-  ::-webkit-scrollbar-thumb { background:${C.border}; border-radius:3px; }
+  body { color:${C.text}; font-family:${font}; }
   input, select, textarea { font-family:${font}; }
-  @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-  .fade-in { animation: fadeIn 0.4s ease forwards; }
-  .p-drawer{position:fixed;top:0;left:0;bottom:0;width:260px;background:${C.card};border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:24px 16px;transform:translateX(-260px);transition:transform .3s ease}
+  h1, h2, h3 { letter-spacing:-0.04em; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeIn 0.35s ease forwards; }
+  .p-drawer{position:fixed;top:0;left:0;bottom:0;width:248px;background:rgba(17,23,34,0.94);backdrop-filter:blur(18px);border-right:1px solid ${C.border};z-index:500;display:flex;flex-direction:column;padding:22px 14px;transform:translateX(-248px);transition:transform .3s ease}
   .p-drawer.open{transform:translateX(0)}
-  .p-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:499}
+  .p-overlay{display:none;position:fixed;inset:0;background:rgba(4,6,10,0.62);z-index:499}
   .p-overlay.open{display:block}
-  .p-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:54px;background:${C.card};border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
-  .p-content{margin-left:0!important;padding:68px 12px 20px;min-width:0;min-height:100vh;width:100%}
-  .p-stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  .p-topbar{display:flex;position:fixed;top:0;left:0;right:0;height:58px;background:rgba(17,23,34,0.9);backdrop-filter:blur(16px);border-bottom:1px solid ${C.border};align-items:center;padding:0 16px;gap:12px;z-index:300}
+  .p-content{margin-left:0!important;padding:78px 14px 28px;min-width:0;min-height:100vh;width:100%}
+  .p-stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:18px}
   .p-two-col{display:grid;grid-template-columns:1fr;gap:12px}
   .two-col-grid{display:grid;grid-template-columns:1fr;gap:12px}
   .p-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   table{width:100%;border-collapse:collapse;min-width:580px}
-  .p-page-header{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
-  .p-filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-  .p-filter-btn{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:${font};white-space:nowrap}
+  thead th{background:${C.card}}
+  .p-page-header{display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
+  .p-page-header h2{font-size:28px;font-weight:800}
+  .p-filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .p-filter-btn{padding:7px 12px;border-radius:999px;font-size:12px;font-weight:650;cursor:pointer;font-family:${font};white-space:nowrap}
   .p-action-row{display:flex;gap:8px;flex-wrap:wrap}
-  .p-settings-grid{display:grid;grid-template-columns:1fr;gap:20px;max-width:800px}
+  .p-settings-grid{display:grid;grid-template-columns:1fr;gap:20px;max-width:860px}
+  .nav-btn{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;border:none;cursor:pointer;font-size:14px;font-weight:560;font-family:${font};text-align:left;width:100%;transition:background .15s,color .15s}
   @media(min-width:600px){
     .p-stat-grid{grid-template-columns:repeat(2,1fr);gap:14px}
     .p-page-header{flex-direction:row;justify-content:space-between;align-items:flex-start}
     .p-settings-grid{grid-template-columns:1fr 1fr}
   }
   @media(min-width:900px){
-    .p-stat-grid{grid-template-columns:repeat(4,1fr);gap:16px}
+    .p-stat-grid{grid-template-columns:repeat(4,1fr);gap:14px}
   }
   @media(min-width:1100px){
     .p-drawer{transform:translateX(0)!important}
     .p-topbar{display:none!important}
-    .p-content{margin-left:250px!important;padding:32px!important;width:auto}
-    .p-stat-grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:32px}
-    .p-two-col{grid-template-columns:1fr 1fr;gap:20px}
-    .two-col-grid{grid-template-columns:1fr 1fr;gap:20px}
+    .p-content{margin-left:248px!important;padding:36px 36px 48px!important;width:auto}
+    .p-stat-grid{grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+    .p-two-col{grid-template-columns:1fr 1fr;gap:14px}
+    .two-col-grid{grid-template-columns:1fr 1fr;gap:14px}
   }
 `
 
 // ─── Reusable Components ─────────────────────────────────
 const Badge = ({ children, color = C.accent }) => (
-  <span style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 10px", borderRadius:20, fontSize:12, fontWeight:600, color, background:color+"18" }}>{children}</span>
+  <span style={{ display:"inline-flex", alignItems:"center", gap:6, padding:"4px 10px", borderRadius:999, fontSize:12, fontWeight:650, color, background:color+"22", border:`1px solid ${color}33` }}>{children}</span>
 )
 
 const Button = ({ children, onClick, variant="primary", icon, small, full, disabled, loading }) => {
   const styles = {
-    primary: { bg: C.accent, color: "#0B0F1A" },
+    primary: { bg: C.accent, color: C.ink, shadow: "0 8px 24px rgba(61,220,151,0.22)" },
     danger:  { bg: C.danger, color: "#fff" },
-    ghost:   { bg: "transparent", color: C.textDim, border: C.border },
+    ghost:   { bg: "rgba(255,255,255,0.03)", color: C.textDim, border: C.border },
     outline: { bg: "transparent", color: C.accent, border: C.accent },
-    warn:    { bg: C.warn, color: "#0B0F1A" },
+    warn:    { bg: C.warn, color: "#1A1203" },
   }
   const s = styles[variant] || styles.primary
   return (
     <button onClick={onClick} disabled={disabled || loading}
       style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8,
-        padding: small ? "6px 14px" : "10px 20px", borderRadius:10,
-        fontSize: small ? 13 : 14, fontWeight:600, fontFamily:font,
+        padding: small ? "7px 13px" : "12px 18px", borderRadius:12,
+        fontSize: small ? 13 : 14, fontWeight:700, fontFamily:font, letterSpacing:"-0.01em",
         background: s.bg, color: s.color,
-        border: s.border ? `1.5px solid ${s.border}` : "none",
+        border: s.border ? `1px solid ${s.border}` : "1px solid transparent",
+        boxShadow: s.shadow || "none",
         cursor: (disabled||loading) ? "not-allowed" : "pointer",
         opacity: (disabled||loading) ? 0.6 : 1,
-        transition:"all 0.2s", width: full ? "100%" : "auto",
+        transition:"transform .15s, opacity .15s", width: full ? "100%" : "auto",
       }}>
       {icon && !loading && <Icon d={Icons[icon]} size={small?14:16}/>}
       {loading ? "..." : children}
@@ -159,25 +151,26 @@ const Select = ({ label, value, onChange, options }) => (
 )
 
 const StatCard = ({ title, value, subtitle, icon, color }) => (
-  <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16,
-    padding:"16px 18px", display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
+  <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:18,
+    padding:"16px 16px 15px", display:"flex", justifyContent:"space-between", alignItems:"flex-start",
+    boxShadow:`inset 0 1px 0 ${color}55` }}>
     <div style={{ minWidth:0, flex:1 }}>
-      <p style={{ fontSize:11, color:C.textMuted, fontWeight:600, marginBottom:6, textTransform:"uppercase", letterSpacing:0.5 }}>{title}</p>
-      <p style={{ fontSize:24, fontWeight:700, color, lineHeight:1, fontFamily:fontMono, wordBreak:"break-all" }}>{value}</p>
-      {subtitle && <p style={{ fontSize:11, color:C.textDim, marginTop:5 }}>{subtitle}</p>}
+      <p style={{ fontSize:11, color:C.textMuted, fontWeight:650, marginBottom:8, textTransform:"uppercase", letterSpacing:0.08 }}>{title}</p>
+      <p style={{ fontSize:26, fontWeight:750, color, lineHeight:1, fontFamily:fontMono, wordBreak:"break-word", letterSpacing:"-0.04em" }}>{value}</p>
+      {subtitle && <p style={{ fontSize:12, color:C.textDim, marginTop:7 }}>{subtitle}</p>}
     </div>
-    <div style={{ width:38, height:38, borderRadius:10, background:color+"15", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, marginLeft:8 }}>
-      <Icon d={Icons[icon]} size={19} color={color}/>
+    <div style={{ width:36, height:36, borderRadius:12, background:color+"1f", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, marginLeft:8 }}>
+      <Icon d={Icons[icon]} size={18} color={color}/>
     </div>
   </div>
 )
 
 const Modal = ({ title, children, onClose, wide }) => (
-  <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.7)", backdropFilter:"blur(8px)",
-    display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000, padding:"0 0 0 0" }} onClick={onClose}>
-    <div onClick={e => e.stopPropagation()} className="fade-in"
-      style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:"20px 20px 0 0",
-        padding:"24px 20px 32px", width:"100%", maxWidth: wide ? 700 : 520, maxHeight:"90vh", overflowY:"auto" }}>
+  <div className="rp-modal" style={{ position:"fixed", inset:0, background:"rgba(4,6,10,0.72)", backdropFilter:"blur(10px)",
+    display:"flex", alignItems:"flex-end", justifyContent:"center", zIndex:1000 }} onClick={onClose}>
+    <div onClick={e => e.stopPropagation()} className="fade-in rp-modal-panel"
+      style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:"22px 22px 0 0",
+        padding:"22px 20px 28px", width:"100%", maxWidth: wide ? 700 : 480, maxHeight:"90vh", overflowY:"auto", boxShadow:"0 24px 80px rgba(0,0,0,0.45)" }}>
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <h3 style={{ fontSize:18, fontWeight:700 }}>{title}</h3>
         <button onClick={onClose} style={{ background:"none", border:"none", color:C.textMuted, cursor:"pointer" }}>
@@ -230,9 +223,12 @@ const DashboardPage = ({ customers, logs, provider }) => {
   return (
     <div>
       <TrialBanner provider={provider}/>
-      <div style={{ marginBottom:32 }}>
-        <h2 style={{ fontSize:26, fontWeight:800, letterSpacing:-0.5 }}>Dashboard</h2>
-        <p style={{ color:C.textMuted, fontSize:14, marginTop:4 }}>Overview of your WiFi business</p>
+      <div style={{ marginBottom:22, display:"flex", justifyContent:"space-between", gap:16, flexWrap:"wrap", alignItems:"flex-end" }}>
+        <div>
+          <p style={{ fontSize:12, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:C.accent, marginBottom:6 }}>{provider?.name || "Your ISP"}</p>
+          <h2 style={{ fontSize:32, fontWeight:800 }}>Today’s renewals</h2>
+          <p style={{ color:C.textMuted, fontSize:14, marginTop:6 }}>Who is about to expire, who is suspended, and what is still due.</p>
+        </div>
       </div>
       <div className="p-stat-grid">
         <StatCard title="Total Clients" value={customers.length} subtitle={`${active} active`} icon="users" color={C.accent}/>
@@ -241,9 +237,9 @@ const DashboardPage = ({ customers, logs, provider }) => {
         <StatCard title="Monthly Revenue" value={`₨${revenue.toLocaleString()}`} subtitle="Active packages" icon="zap" color={C.blue}/>
       </div>
       <div className="p-two-col">
-        <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
-          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:16, display:"flex", alignItems:"center", gap:8 }}>
-            <Icon d={Icons.alert} size={18} color={C.warn}/> Expiring Soon
+        <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:18, padding:20 }}>
+          <h3 style={{ fontSize:16, fontWeight:750, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={Icons.alert} size={18} color={C.warn}/> Expiring soon
           </h3>
           {expiringIn7.length === 0
             ? <p style={{ color:C.textMuted, fontSize:14 }}>No customers expiring in 7 days</p>
@@ -263,9 +259,9 @@ const DashboardPage = ({ customers, logs, provider }) => {
               })
           }
         </div>
-        <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:16, padding:24 }}>
-          <h3 style={{ fontSize:16, fontWeight:700, marginBottom:16, display:"flex", alignItems:"center", gap:8 }}>
-            <Icon d={Icons.bell} size={18} color={C.accent}/> Recent Notifications
+        <div className="fade-in" style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:18, padding:20 }}>
+          <h3 style={{ fontSize:16, fontWeight:750, marginBottom:14, display:"flex", alignItems:"center", gap:8 }}>
+            <Icon d={Icons.bell} size={18} color={C.accent}/> Recent reminders
           </h3>
           {logs.length === 0
             ? <p style={{ color:C.textMuted, fontSize:14 }}>No notifications sent yet</p>
@@ -1193,66 +1189,65 @@ const SettingsPage = ({ provider, setProvider, showToast }) => {
 }
 
 // ─── SIDEBAR ─────────────────────────────────────────────
+const Mark = ({ size = 34 }) => (
+  <div style={{ width:size, height:size, borderRadius:size > 40 ? 18 : 12, background:"linear-gradient(160deg,#3DDC97,#147A62)", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 8px 24px rgba(61,220,151,0.22)", flexShrink:0 }}>
+    <Icon d={Icons.wifi} size={size * 0.48} color="#062117"/>
+  </div>
+)
+
 const Sidebar = ({ active, setActive, provider, onLogout, open, setOpen }) => {
   const items = [
     { id:"dashboard", icon:"dashboard", label:"Dashboard" },
     { id:"customers", icon:"users", label:"Customers" },
     { id:"packages", icon:"package", label:"Packages" },
-    { id:"notifications", icon:"bell", label:"Notifications" },
-    { id:"billing", icon:"dollar", label:"Billing & Plans" },
+    { id:"notifications", icon:"bell", label:"Reminders" },
+    { id:"billing", icon:"dollar", label:"Billing" },
     { id:"settings", icon:"settings", label:"Settings" },
   ]
   const nav = (id) => { setActive(id); setOpen(false) }
   return (
     <>
-      {/* Mobile top bar */}
       <div className="p-topbar">
         <button onClick={()=>setOpen(o=>!o)} style={{ background:"none", border:"none", cursor:"pointer", color:C.text, display:"flex", padding:4 }}>
           <Icon d="M3 12h18 M3 6h18 M3 18h18" size={22}/>
         </button>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <div style={{ width:28, height:28, borderRadius:7, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={Icons.wifi} size={13} color="#fff"/>
-          </div>
-          <p style={{ fontSize:15, fontWeight:800, color:C.text }}>Renew<span style={{color:C.accent}}>Pro</span></p>
+          <Mark size={28}/>
+          <p className="wordmark" style={{ fontSize:16 }}>Renew<span>Pro</span></p>
         </div>
-        {provider && <span style={{ marginLeft:"auto", fontSize:11, color:C.textMuted }}>{provider.plan}</span>}
+        {provider && <span style={{ marginLeft:"auto", fontSize:11, color:C.accent, fontWeight:700, textTransform:"uppercase", letterSpacing:0.6 }}>{provider.plan}</span>}
       </div>
 
-      {/* Overlay */}
       <div className={`p-overlay${open?" open":""}`} onClick={()=>setOpen(false)}/>
 
-      {/* Drawer */}
       <div className={`p-drawer${open?" open":""}`}>
-        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"0 4px", marginBottom:8 }}>
-          <div style={{ width:34, height:34, borderRadius:10, background:`linear-gradient(135deg,${C.accent},${C.blue})`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <Icon d={Icons.wifi} size={17} color="#fff"/>
-          </div>
+        <div style={{ display:"flex", alignItems:"center", gap:10, padding:"4px 6px 2px" }}>
+          <Mark/>
           <div>
-            <p style={{ fontSize:15, fontWeight:700 }}>Renew<span style={{color:C.accent}}>Pro</span></p>
-            <p style={{ fontSize:11, color:C.textMuted }}>Subscription Manager</p>
+            <p className="wordmark">Renew<span>Pro</span></p>
+            <p className="wordmark-sub">Renewal desk</p>
           </div>
-          <button onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted, display:"flex" }}>
+          <button className="drawer-close" onClick={()=>setOpen(false)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", color:C.textMuted, display:"flex" }}>
             <Icon d={Icons.x} size={18}/>
           </button>
         </div>
-        <div style={{ width:"100%", height:1, background:C.border, margin:"14px 0 18px" }}/>
+        <div style={{ width:"100%", height:1, background:C.border, margin:"16px 0" }}/>
         <div style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
           {items.map(item => (
-            <button key={item.id} onClick={()=>nav(item.id)} style={{ display:"flex", alignItems:"center", gap:12, padding:"12px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font, transition:"all 0.2s", textAlign:"left", background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, width:"100%" }}>
+            <button key={item.id} onClick={()=>nav(item.id)} className="nav-btn" style={{ background:active===item.id?C.accentDim:"transparent", color:active===item.id?C.accent:C.textDim, boxShadow:active===item.id?`inset 3px 0 0 ${C.accent}`:"none" }}>
               <Icon d={Icons[item.icon]} size={18}/>{item.label}
             </button>
           ))}
         </div>
-        <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
+        <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:14 }}>
           {provider && (
-            <div style={{ padding:"8px 8px 12px" }}>
-              <p style={{ fontSize:13, fontWeight:600 }}>{provider.name}</p>
-              <p style={{ fontSize:11, color:C.textMuted }}>{provider.plan} plan · {provider.status}</p>
+            <div style={{ padding:"10px 12px", marginBottom:8, borderRadius:14, background:C.bg, border:`1px solid ${C.border}` }}>
+              <p style={{ fontSize:13, fontWeight:700 }}>{provider.name}</p>
+              <p style={{ fontSize:11, color:C.textMuted, marginTop:2, textTransform:"capitalize" }}>{provider.plan} · {provider.status}</p>
             </div>
           )}
-          <button onClick={()=>{ onLogout(); setOpen(false) }} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"11px 14px", borderRadius:12, border:"none", background:"transparent", color:C.danger, cursor:"pointer", fontSize:14, fontWeight:500, fontFamily:font }}>
-            <Icon d={Icons.logout} size={18}/>Logout
+          <button onClick={()=>{ onLogout(); setOpen(false) }} className="nav-btn" style={{ color:C.danger }}>
+            <Icon d={Icons.logout} size={18}/>Log out
           </button>
         </div>
       </div>
@@ -1276,6 +1271,7 @@ const LoginPage = ({ onLogin }) => {
         setError("✅ Account created! Check your email to confirm, then login.")
         setIsSignup(false)
       } else {
+        if (!form.email || !form.password) throw new Error("Enter your email and password")
         const data = await signIn({ email: form.email, password: form.password })
         const provider = await getProvider(data.user.id)
         onLogin(data.user, provider)
@@ -1288,42 +1284,56 @@ const LoginPage = ({ onLogin }) => {
   }
 
   return (
-    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center",
-      background:`radial-gradient(ellipse at 30% 20%, rgba(6,214,160,0.06) 0%, transparent 50%), ${C.bg}` }}>
-      <div className="fade-in" style={{ width:"100%", maxWidth:420, padding:20 }}>
-        <div style={{ textAlign:"center", marginBottom:40 }}>
-          <div style={{ width:64, height:64, borderRadius:18, background:`linear-gradient(135deg, ${C.accent}, ${C.blue})`, display:"inline-flex", alignItems:"center", justifyContent:"center", marginBottom:16 }}>
-            <Icon d={Icons.wifi} size={32} color="#fff"/>
+    <div className="auth-screen">
+      <aside className="auth-aside">
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <Mark size={42}/>
+          <div>
+            <p className="wordmark" style={{ fontSize:20 }}>Renew<span>Pro</span></p>
+            <p className="wordmark-sub">For local WiFi operators</p>
           </div>
-          <h1 style={{ fontSize:28, fontWeight:800 }}>Renew<span style={{color:C.accent}}>Pro</span></h1>
-          <p style={{ color:C.textMuted, fontSize:14, marginTop:6 }}>Smart subscription renewal automation</p>
         </div>
-        <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:20, padding:32 }}>
-          <div style={{ display:"flex", background:C.bg, borderRadius:12, padding:4, marginBottom:24 }}>
-            {["Login","Sign Up"].map((t,i) => (
-              <button key={t} onClick={() => setIsSignup(i===1)} style={{
-                flex:1, padding:"10px 0", borderRadius:10, border:"none", fontSize:14, fontWeight:600,
-                fontFamily:font, cursor:"pointer", transition:"all 0.2s",
-                background: (i===0 ? !isSignup : isSignup) ? C.accent : "transparent",
-                color: (i===0 ? !isSignup : isSignup) ? C.bg : C.textMuted,
-              }}>{t}</button>
+        <div className="auth-pitch">
+          <p className="auth-kicker">Renewal desk</p>
+          <h2>Know who expires before the connection drops.</h2>
+          <p>Customers, packages, and WhatsApp reminders live on one screen, in the order you actually work.</p>
+          <ul className="auth-points">
+            <li><i/>See the next 7 days of expiries</li>
+            <li><i/>Send a reminder without leaving the list</li>
+            <li><i/>Mark paid, extend 30 days, or suspend</li>
+          </ul>
+        </div>
+        <p style={{ color:C.textMuted, fontSize:13 }}>3-day trial. No card.</p>
+      </aside>
+      <main className="auth-main">
+        <div className="auth-card fade-in">
+          <div className="auth-mobile-brand">
+            <Mark size={40}/>
+            <div>
+              <p className="wordmark">Renew<span>Pro</span></p>
+              <p className="wordmark-sub">Renewal desk</p>
+            </div>
+          </div>
+          <div className="auth-tabs">
+            {["Log in","Sign up"].map((t,i) => (
+              <button key={t} className={(i===0 ? !isSignup : isSignup) ? "on" : ""} onClick={() => setIsSignup(i===1)}>{t}</button>
             ))}
           </div>
           <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-            {isSignup && <Input label="Full Name" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} placeholder="Your name"/>}
-            {isSignup && <Input label="Company / ISP Name" value={form.company} onChange={v=>setForm(f=>({...f,company:v}))} placeholder="FastNet WiFi"/>}
+            {isSignup && <Input label="Full name" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} placeholder="Your name"/>}
+            {isSignup && <Input label="ISP name" value={form.company} onChange={v=>setForm(f=>({...f,company:v}))} placeholder="FastNet WiFi"/>}
             {isSignup && <Input label="Phone" value={form.phone} onChange={v=>setForm(f=>({...f,phone:v}))} placeholder="03001234567"/>}
             {isSignup && <Input label="City" value={form.city} onChange={v=>setForm(f=>({...f,city:v}))} placeholder="Karachi"/>}
             <Input label="Email" value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} placeholder="you@company.com" type="email"/>
             <Input label="Password" value={form.password} onChange={v=>setForm(f=>({...f,password:v}))} placeholder="••••••••" type="password"/>
-            {error && <p style={{ fontSize:13, color: error.startsWith("✅") ? C.accent : C.danger, padding:"8px 12px", background: error.startsWith("✅") ? C.accentDim : C.dangerDim, borderRadius:8 }}>{error}</p>}
+            {error && <p className="auth-error" style={{ color: error.startsWith("✅") ? C.accent : C.danger, background: error.startsWith("✅") ? C.accentDim : C.dangerDim }}>{error}</p>}
             <Button full onClick={handleSubmit} icon="zap" loading={loading}>
-              {isSignup ? "Start Free Trial →" : "Login →"}
+              {isSignup ? "Start free trial" : "Enter desk"}
             </Button>
           </div>
-          {isSignup && <p style={{ textAlign:"center", fontSize:12, color:C.textMuted, marginTop:16 }}>✨ 3-day free trial · No credit card required</p>}
+          {isSignup && <p className="auth-note">3-day trial. No credit card.</p>}
         </div>
-      </div>
+      </main>
     </div>
   )
 }
@@ -1355,7 +1365,7 @@ export default function ProviderDashboard() {
         } catch (_) {}
       }
       setLoading(false)
-    })
+    }).catch(() => setLoading(false))
   }, [])
 
   useEffect(() => {
@@ -1388,8 +1398,9 @@ export default function ProviderDashboard() {
   }
 
   if (loading) return (
-    <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:C.bg }}>
-      <p style={{ color:C.textMuted, fontSize:16 }}>Loading...</p>
+    <div className="boot">
+      <div className="boot-mark"><Icon d={Icons.wifi} size={24} color="#062117"/></div>
+      <p>Opening RenewPro</p>
     </div>
   )
 
